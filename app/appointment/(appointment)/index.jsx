@@ -183,11 +183,25 @@ export default function AppointmentClient() {
   const [bookingConfirmed, setBookingConfirmed] = React.useState(null)
   const [openFaq, setOpenFaq] = React.useState(null)
 
-  // Fetch initial config from backend
+  // Visitor country (edge-detected). Pricing is decided by the backend from this; no manual switch.
+  const [country, setCountry] = React.useState(null)
   React.useEffect(() => {
     let isMounted = true
+    fetch("/api/region", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => isMounted && setCountry((data?.country || "").toUpperCase()))
+      .catch(() => isMounted && setCountry(""))
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Fetch initial config from backend (waits for country so the right price shows first)
+  React.useEffect(() => {
+    if (country === null) return
+    let isMounted = true
     astrologyService
-      .consultationConfig(lang)
+      .consultationConfig(lang, country)
       .then((res) => {
         if (!isMounted) return
         const data = res?.data || res
@@ -201,7 +215,7 @@ export default function AppointmentClient() {
     return () => {
       isMounted = false
     }
-  }, [lang])
+  }, [lang, country])
 
   // Step 4: Fetch Available Dates whenever selectedMode changes
   React.useEffect(() => {
@@ -270,9 +284,26 @@ export default function AppointmentClient() {
   }, [selectedDate, selectedDuration, selectedMode, lang])
 
   // Helper to compute prices
+  // Static copy, with price/currency overridden by the backend (INR in India, USD elsewhere).
+  const durations = React.useMemo(() => {
+    const live = configData?.durations
+    return t.durations.map((d) => {
+      const match = Array.isArray(live) ? live.find((x) => Number(x.minutes) === d.minutes) : null
+      return match
+        ? {
+            ...d,
+            price: Number(match.price),
+            originalPrice: Number(match.original_price ?? d.originalPrice),
+            currency: match.currency || "INR",
+          }
+        : { ...d, currency: "INR" }
+    })
+  }, [configData, t.durations])
+  const money = (amount, currency = "INR") => `${currency === "USD" ? "$" : "₹"}${amount}`
+
   const activeDurationObj = React.useMemo(() => {
-    return t.durations.find((d) => d.minutes === selectedDuration) || t.durations[1]
-  }, [selectedDuration, t.durations])
+    return durations.find((d) => d.minutes === selectedDuration) || durations[1]
+  }, [selectedDuration, durations])
 
   const activeTopicObj = React.useMemo(() => {
     return t.topics.find((tp) => tp.id === selectedTopic) || t.topics[0]
@@ -317,6 +348,7 @@ export default function AppointmentClient() {
       topic: selectedTopic,
       duration_minutes: selectedDuration,
       mode: selectedMode,
+      country: country || undefined,
       booking_date: selectedDate,
       time_slot: selectedSlot,
       message: [
@@ -355,6 +387,7 @@ export default function AppointmentClient() {
         date: selectedDate,
         slot: selectedSlot,
         amount: activeDurationObj.price,
+        currency: activeDurationObj.currency,
         address: activeModeObj.address,
       }
 
@@ -576,7 +609,7 @@ export default function AppointmentClient() {
                 <div className="flex justify-between py-1">
                   <span className="text-muted-foreground">{t.payment.totalLabel}</span>
                   <span className="font-black text-emerald-600 dark:text-emerald-400 text-base">
-                    ₹{bookingConfirmed.amount}
+                    {money(bookingConfirmed.amount, bookingConfirmed.currency)}
                   </span>
                 </div>
 
@@ -732,7 +765,7 @@ export default function AppointmentClient() {
 
                 {/* 2 Duration Option Cards */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-                  {t.durations.map((dur) => {
+                  {durations.map((dur) => {
                     const isSelected = selectedDuration === dur.minutes
                     return (
                       <div
@@ -773,8 +806,8 @@ export default function AppointmentClient() {
 
                         <div className="flex items-baseline justify-between pt-2 border-t border-border/40">
                           <div className="flex items-baseline gap-2">
-                            <span className="text-lg font-black text-foreground">₹{dur.price}</span>
-                            <span className="text-xs text-muted-foreground line-through">₹{dur.originalPrice}</span>
+                            <span className="text-lg font-black text-foreground">{money(dur.price, dur.currency)}</span>
+                            <span className="text-xs text-muted-foreground line-through">{money(dur.originalPrice, dur.currency)}</span>
                           </div>
                           <span className="text-[11px] font-semibold text-[#8a6800] dark:text-[#fdc72d]">
                             {dur.minutes} Mins
@@ -1203,7 +1236,7 @@ export default function AppointmentClient() {
                   <div className="flex justify-between items-center py-1">
                     <span className="font-bold text-foreground">{t.payment.totalLabel}</span>
                     <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-                      ₹{activeDurationObj.price}
+                      {money(activeDurationObj.price, activeDurationObj.currency)}
                     </span>
                   </div>
                 </div>
@@ -1237,7 +1270,7 @@ export default function AppointmentClient() {
                     ) : (
                       <>
                         <Lock className="size-4" />
-                        <span>{t.payment.payNowBtn} • ₹{activeDurationObj.price}</span>
+                        <span>{t.payment.payNowBtn} • {money(activeDurationObj.price, activeDurationObj.currency)}</span>
                         <ArrowRight className="size-4" />
                       </>
                     )}
