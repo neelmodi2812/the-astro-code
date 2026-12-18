@@ -30,7 +30,7 @@ export default async function AppointmentPage() {
     "availableChannel": [
       {
         "@type": "ServiceChannel",
-        "serviceChannelType": "Online Video Consultation (Google Meet)"
+        "serviceChannelType": "Phone Consultation"
       },
       {
         "@type": "ServiceChannel",

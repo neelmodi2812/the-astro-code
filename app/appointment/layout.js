@@ -17,7 +17,7 @@ export const metadata = {
   },
   openGraph: {
     title: "Book Consultation Appointment | The Astro Code - Dr. Vishal Modi",
-    description: "Book a personalized 1-on-1 video or in-person Vedic astrology appointment with Gold Medalist Astrologer Dr. Vishal Modi.",
+    description: "Book a personalized 1-on-1 phone or in-person Vedic astrology appointment with Gold Medalist Astrologer Dr. Vishal Modi.",
     url: "/appointment",
     siteName: "The Astro Code",
     locale: "gu_IN",

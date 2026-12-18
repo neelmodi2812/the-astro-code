@@ -121,7 +121,7 @@ function generateGoogleCalendarUrl({ title, description, location, startDate, st
       action: "TEMPLATE",
       text: title,
       details: description,
-      location: location || "Online Video / Phone Consultation",
+      location: location || "Phone Consultation",
       dates: `${formatGDate(start)}/${formatGDate(end)}`,
     })
 
@@ -145,7 +145,7 @@ export default function AppointmentClient() {
   const [selectedTopic, setSelectedTopic] = React.useState("kundli")
 
   // Step 2: Duration (30 or 60 min)
-  const [selectedDuration, setSelectedDuration] = React.useState(60)
+  const [selectedDuration, setSelectedDuration] = React.useState(30)
 
   // Step 3: Mode (call or office)
   const [selectedMode, setSelectedMode] = React.useState("call")
@@ -302,7 +302,7 @@ export default function AppointmentClient() {
   const money = (amount, currency = "INR") => `${currency === "USD" ? "$" : "₹"}${amount}`
 
   const activeDurationObj = React.useMemo(() => {
-    return durations.find((d) => d.minutes === selectedDuration) || durations[1]
+    return durations.find((d) => d.minutes === selectedDuration) || durations[0]
   }, [selectedDuration, durations])
 
   const activeTopicObj = React.useMemo(() => {
@@ -354,7 +354,7 @@ export default function AppointmentClient() {
       message: [
         `Topic: ${activeTopicObj.nameEn || activeTopicObj.name}`,
         `Duration: ${selectedDuration} Mins`,
-        `Mode: ${selectedMode === "call" ? "Phone / Video Call" : "In-Person Office Visit"}`,
+        `Mode: ${selectedMode === "call" ? "Phone Call" : "In-Person Office Visit"}`,
         `Gender: ${formData.gender}`,
         formData.notes.trim() ? `Devotee Notes: ${formData.notes.trim()}` : null,
       ]
@@ -630,7 +630,7 @@ export default function AppointmentClient() {
                     location:
                       bookingConfirmed.modeId === "office"
                         ? bookingConfirmed.address
-                        : "Phone / Video Call (Google Meet)",
+                        : "Phone Call",
                     startDate: bookingConfirmed.date,
                     startTime: bookingConfirmed.slot,
                     durationMinutes: bookingConfirmed.durationMinutes,
@@ -764,7 +764,7 @@ export default function AppointmentClient() {
                 </div>
 
                 {/* 2 Duration Option Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
                   {durations.map((dur) => {
                     const isSelected = selectedDuration === dur.minutes
                     return (
@@ -807,7 +807,9 @@ export default function AppointmentClient() {
                         <div className="flex items-baseline justify-between pt-2 border-t border-border/40">
                           <div className="flex items-baseline gap-2">
                             <span className="text-lg font-black text-foreground">{money(dur.price, dur.currency)}</span>
-                            <span className="text-xs text-muted-foreground line-through">{money(dur.originalPrice, dur.currency)}</span>
+                            {dur.originalPrice > dur.price && (
+                              <span className="text-xs text-muted-foreground line-through">{money(dur.originalPrice, dur.currency)}</span>
+                            )}
                           </div>
                           <span className="text-[11px] font-semibold text-[#8a6800] dark:text-[#fdc72d]">
                             {dur.minutes} Mins
@@ -1222,7 +1224,7 @@ export default function AppointmentClient() {
                   <div className="flex justify-between items-center py-1 border-b border-border/40">
                     <span className="text-muted-foreground">{t.payment.modeLabel}</span>
                     <span className="font-bold text-foreground">
-                      {selectedMode === "call" ? "Call (Phone / Video)" : "Office Visit (Ahmedabad)"}
+                      {selectedMode === "call" ? "Phone Call" : "Office Visit (Ahmedabad)"}
                     </span>
                   </div>
                   <div className="flex justify-between items-center py-1 border-b border-border/40">
