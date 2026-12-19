@@ -27,7 +27,12 @@ export function SpiritualStoreShowcase({
   isLoading = false,
 }) {
   const [addedMap, setAddedMap] = React.useState({})
-  const showSkeleton = isLoading || !products || products.length === 0
+  const hasProducts = Array.isArray(products) && products.length > 0
+  const showSkeleton = isLoading && !hasProducts
+
+  // Nothing to show once loading is done (e.g. every featured product is switched off): hide the section
+  // instead of leaving skeleton cards on screen forever.
+  if (!isLoading && !hasProducts) return null
 
   const handleAdd = (product) => {
     setAddedMap((prev) => ({ ...prev, [product.id]: true }))

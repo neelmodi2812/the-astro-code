@@ -147,8 +147,8 @@ export default function AppointmentClient() {
   // Step 2: Duration (30 or 60 min)
   const [selectedDuration, setSelectedDuration] = React.useState(30)
 
-  // Step 3: Mode (call or office)
-  const [selectedMode, setSelectedMode] = React.useState("call")
+  // Mode is fixed: phone call only
+  const selectedMode = "call" // phone consultation only
 
   // Step 4: Available Dates (Split by Mode)
   const [availableDatesList, setAvailableDatesList] = React.useState([])
@@ -551,7 +551,7 @@ export default function AppointmentClient() {
         </div>
       </section>
 
-      {/* 4. Main Body: 7-Step Interactive Flow */}
+      {/* 4. Main Body: 6-Step Interactive Flow */}
       <main className="max-w-7xl mx-auto px-3.5 sm:px-6 py-6 sm:py-12 flex-1 w-full">
         {bookingConfirmed ? (
           /* =========================================================
@@ -676,7 +676,7 @@ export default function AppointmentClient() {
           </div>
         ) : (
           /* =========================================================
-             7-STEP INTERACTIVE BOOKING FLOWCHART
+             6-STEP INTERACTIVE BOOKING FLOWCHART
              ========================================================= */
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
             {/* Flowchart Tree (8 cols on lg) */}
@@ -705,8 +705,12 @@ export default function AppointmentClient() {
                   </div>
                 </div>
 
-                {/* 7 Topic Pills */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 pt-1">
+                {/* Topic cards: full-width rows when there is a single topic, grid otherwise */}
+                <div
+                  className={`grid gap-3 pt-1 ${
+                    t.topics.length > 1 ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-1"
+                  }`}
+                >
                   {t.topics.map((tp) => {
                     const isSelected = selectedTopic === tp.id
                     const IconComponent = TOPIC_ICONS[tp.icon] || Scroll
@@ -714,28 +718,43 @@ export default function AppointmentClient() {
                       <button
                         key={tp.id}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedTopic(tp.id)}
-                        className={`p-3 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#fdc72d] ${
+                        className={`group relative w-full p-4 sm:p-5 rounded-2xl border text-left transition-all flex items-center gap-4 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#fdc72d] ${
                           isSelected
-                            ? "bg-[#fdc72d]/15 border-[#fdc72d] ring-2 ring-[#fdc72d]/30 text-foreground shadow-xs"
-                            : "bg-muted/40 dark:bg-[#17233d]/60 border-border/70 hover:border-border text-foreground hover:bg-muted/70"
+                            ? "bg-gradient-to-r from-[#fdc72d]/20 to-[#fdc72d]/5 border-[#fdc72d] ring-2 ring-[#fdc72d]/30 shadow-sm"
+                            : "bg-muted/40 dark:bg-[#17233d]/60 border-border/70 hover:border-[#fdc72d]/60 hover:bg-muted/70"
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <div
-                            className={`size-8 rounded-xl flex items-center justify-center shrink-0 ${
-                              isSelected ? "bg-[#fdc72d] text-[#0e3934]" : "bg-muted text-muted-foreground"
-                            }`}
-                          >
-                            <IconComponent className="size-4" />
-                          </div>
-                          {isSelected && <CheckCircle2 className="size-4 text-[#8a6800] dark:text-[#fdc72d]" />}
+                        <div
+                          className={`size-12 sm:size-14 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
+                            isSelected
+                              ? "bg-[#fdc72d] text-[#0e3934] shadow-md"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          <IconComponent className="size-6 sm:size-7" />
                         </div>
-                        <div>
-                          <span className="font-bold text-xs block leading-snug">
+                        <div className="flex-1 min-w-0">
+                          <span className="font-black text-sm sm:text-base block leading-snug text-foreground">
                             {isEn ? tp.nameEn || tp.name : tp.name}
                           </span>
+                          {(tp.desc || tp.descEn) && (
+                            <span className="text-xs text-muted-foreground mt-0.5 block leading-relaxed">
+                              {isEn ? tp.descEn || tp.desc : tp.desc}
+                            </span>
+                          )}
                         </div>
+                        <span
+                          className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${
+                            isSelected
+                              ? "bg-[#0e3934] text-[#fdc72d] dark:bg-[#fdc72d] dark:text-[#0e3934]"
+                              : "border border-border text-muted-foreground"
+                          }`}
+                        >
+                          {isSelected && <CheckCircle2 className="size-3.5" />}
+                          {isSelected ? (isEn ? "Selected" : "પસંદ કર્યું") : isEn ? "Select" : "પસંદ કરો"}
+                        </span>
                       </button>
                     )
                   })}
@@ -822,7 +841,7 @@ export default function AppointmentClient() {
               </Card>
 
               {/* -----------------------------------------------------------------
-                  STEP 3: SELECT CONSULTATION MODE
+                  STEP 3: AVAILABLE DATES (Split by Mode)
                   ----------------------------------------------------------------- */}
               <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
                 <div className="flex items-start gap-3 sm:gap-4 mb-4">
@@ -832,76 +851,6 @@ export default function AppointmentClient() {
                   <div className="flex-1">
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
                       STEP 3
-                    </span>
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                      {isEn ? t.steps.step3.titleEn : t.steps.step3.title}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {isEn ? t.steps.step3.descEn : t.steps.step3.desc}
-                    </p>
-                  </div>
-                </div>
-
-                {/* 2 Mode Cards: Call vs Office Visit */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">
-                  {t.modes.map((mode) => {
-                    const isSelected = selectedMode === mode.id
-                    return (
-                      <div
-                        key={mode.id}
-                        onClick={() => setSelectedMode(mode.id)}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-3 outline-none focus-visible:ring-2 focus-visible:ring-[#fdc72d] ${
-                          isSelected
-                            ? "bg-[#fdc72d]/10 dark:bg-[#17233d] border-[#fdc72d] ring-2 ring-[#fdc72d]/40 shadow-sm"
-                            : "bg-muted/40 dark:bg-[#17233d]/40 border-border/70 hover:border-border hover:bg-muted/60"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <div
-                              className={`size-9 rounded-xl flex items-center justify-center ${
-                                isSelected ? "bg-[#fdc72d] text-[#0e3934]" : "bg-muted text-muted-foreground"
-                              }`}
-                            >
-                              {mode.id === "call" ? <Phone className="size-4.5" /> : <Building className="size-4.5" />}
-                            </div>
-                            <div>
-                              <span className="font-bold text-sm text-foreground block">
-                                {isEn ? mode.titleEn : mode.title}
-                              </span>
-                              <span className="text-xs text-muted-foreground block">
-                                {isEn ? mode.subtitleEn : mode.subtitle}
-                              </span>
-                            </div>
-                          </div>
-                          {isSelected && <CheckCircle2 className="size-4.5 text-[#8a6800] dark:text-[#fdc72d]" />}
-                        </div>
-
-                        <div className="flex items-center justify-between pt-2 border-t border-border/40">
-                          <span className="text-[11px] font-bold text-[#8a6800] dark:text-[#fdc72d] bg-[#fdc72d]/15 px-2 py-0.5 rounded-md">
-                            {mode.badge}
-                          </span>
-                          <span className="text-[11px] text-muted-foreground">
-                            {mode.id === "call" ? "Mon - Sat" : "Tue, Thu, Sat"}
-                          </span>
-                        </div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </Card>
-
-              {/* -----------------------------------------------------------------
-                  STEP 4: AVAILABLE DATES (Split by Mode)
-                  ----------------------------------------------------------------- */}
-              <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
-                <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                  <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    4
-                  </div>
-                  <div className="flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 4
                     </span>
                     <h2 className="text-base sm:text-lg font-black text-foreground">
                       {selectedMode === "call"
@@ -961,16 +910,16 @@ export default function AppointmentClient() {
               </Card>
 
               {/* -----------------------------------------------------------------
-                  STEP 5: SELECT TIME SLOT
+                  STEP 4: SELECT TIME SLOT
                   ----------------------------------------------------------------- */}
               <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
                 <div className="flex items-start gap-3 sm:gap-4 mb-4">
                   <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    5
+                    4
                   </div>
                   <div className="flex-1">
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 5
+                      STEP 4
                     </span>
                     <h2 className="text-base sm:text-lg font-black text-foreground">
                       {isEn ? t.steps.step5.titleEn : t.steps.step5.title}
@@ -1013,16 +962,16 @@ export default function AppointmentClient() {
               </Card>
 
               {/* -----------------------------------------------------------------
-                  STEP 6: PERSONAL DETAILS FORM
+                  STEP 5: PERSONAL DETAILS FORM
                   ----------------------------------------------------------------- */}
               <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
                 <div className="flex items-start gap-3 sm:gap-4 mb-4">
                   <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    6
+                    5
                   </div>
                   <div className="flex-1">
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 6
+                      STEP 5
                     </span>
                     <h2 className="text-base sm:text-lg font-black text-foreground">
                       {isEn ? t.steps.step6.titleEn : t.steps.step6.title}
@@ -1187,16 +1136,16 @@ export default function AppointmentClient() {
               </Card>
 
               {/* -----------------------------------------------------------------
-                  STEP 7: PAYMENT & SUMMARY
+                  STEP 6: PAYMENT & SUMMARY
                   ----------------------------------------------------------------- */}
               <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border-2 border-[#fdc72d]/70 rounded-3xl shadow-lg transition-all">
                 <div className="flex items-start gap-3 sm:gap-4 mb-4">
                   <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    7
+                    6
                   </div>
                   <div className="flex-1">
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 7
+                      STEP 6
                     </span>
                     <h2 className="text-base sm:text-lg font-black text-foreground">
                       {isEn ? t.steps.step7.titleEn : t.steps.step7.title}
