@@ -4,11 +4,9 @@ import * as React from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
-import { toast } from "sonner"
 import {
   Sparkles,
   Video,
-  PlusCircle,
   Plus,
   Package,
   Calendar,
@@ -22,43 +20,19 @@ import { useLanguage } from "@/components/language-provider"
 import { withDashboardData } from "@/components/dashboard-gate"
 import { DashboardShell } from "@/components/dashboard-shell"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter
-} from "@/components/ui/dialog"
 
 function DashboardClient({ data }) {
   const router = useRouter()
   const { lang } = useLanguage()
   const isEn = lang === "en"
 
-  // Quick Add Kundli Modal State
-  const [addKundliOpen, setAddKundliOpen] = React.useState(false)
-  const [newKundliName, setNewKundliName] = React.useState("")
-  const [newKundliRelation, setNewKundliRelation] = React.useState("માતા (Mother)")
-  const [newKundliCity, setNewKundliCity] = React.useState("અમદાવાદ (Ahmedabad)")
-
-  const handleSaveKundli = (e) => {
-    e.preventDefault()
-    if (!newKundliName.trim()) {
-      toast.error(isEn ? "Please enter full name." : "કૃપા કરીને પૂરું નામ લખો.")
-      return
-    }
-    setAddKundliOpen(false)
-    setNewKundliName("")
-    toast.success(
-      isEn
-        ? `Kundli for ${newKundliName} added! View in Kundli Vault.`
-        : `${newKundliName}ની કુંડળી વોલ્ટમાં ઉમેરાઈ ગઈ છે!`
-    )
-    router.push("/dashboard/kundli")
-  }
+  const isInvalidValue = (val) => !val || val === "-" || val === "—" || val === "–" || val === "•"
+  const hasUpcomingConsultation = Boolean(
+    data.upcomingConsultation && !data.upcomingConsultation.isPlaceholder
+  )
+  // Keep only real account metrics (drop static weekday-based Cosmic Transit duplicate card)
+  const accountMetrics = (data.metrics || []).filter((m) => m.id !== "transit")
 
   return (
     <DashboardShell breadcrumbKey="dashboard">
@@ -71,19 +45,14 @@ function DashboardClient({ data }) {
               <h1 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
                 {isEn ? `Welcome, ${data.userProfile.name.en}` : `નમસ્તે, ${data.userProfile.name.gu}`}
               </h1>
-              <Badge className="bg-[#fdc72d]/20 text-[#8a6800] dark:text-[#fdc72d] border border-[#fdc72d]/40 text-xs font-bold">
-                <Sparkles className="h-2.5 w-2.5 mr-1" />
-                <span>{data.userProfile?.membershipBadge?.[lang] || data.userProfile?.membershipBadge?.gu || ""}</span>
-              </Badge>
             </div>
             {(() => {
               const birthRashi = data.userProfile.birthDetails?.rashi?.[lang] || data.userProfile.birthDetails?.rashi?.gu || ""
               const birthNakshatra = data.userProfile.birthDetails?.nakshatra?.[lang] || data.userProfile.birthDetails?.nakshatra?.gu || ""
               const birthCity = data.userProfile.birthDetails?.city?.[lang] || data.userProfile.birthDetails?.city?.gu || ""
-              const isInvalid = (val) => !val || val === "-" || val === "—" || val === "–" || val === "•"
-              const hasRashi = !isInvalid(birthRashi)
-              const hasNakshatra = !isInvalid(birthNakshatra)
-              const hasCity = !isInvalid(birthCity)
+              const hasRashi = !isInvalidValue(birthRashi)
+              const hasNakshatra = !isInvalidValue(birthNakshatra)
+              const hasCity = !isInvalidValue(birthCity)
 
               if (hasRashi || hasNakshatra || hasCity) {
                 return (
@@ -129,59 +98,65 @@ function DashboardClient({ data }) {
 
           <div className="grid grid-cols-1 sm:flex sm:items-center gap-2.5 w-full sm:w-auto shrink-0">
             <Button
-              onClick={() => setAddKundliOpen(true)}
+              onClick={() => router.push("/dashboard/kundli")}
               variant="outline"
               size="sm"
               className="w-full sm:w-auto h-9 px-3.5 text-xs font-bold gap-1.5 border-border hover:bg-muted cursor-pointer shadow-2xs rounded-xl justify-center"
             >
-              <PlusCircle className="h-3.5 w-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
+              <Plus className="h-3.5 w-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
               <span>{data.headerActions?.addKundli?.[lang] || data.headerActions?.addKundli?.gu || ""}</span>
             </Button>
 
-            <Button
-              onClick={() => router.push("/dashboard/consultations")}
-              size="sm"
-              className="w-full sm:w-auto h-9 px-4 text-xs font-bold gap-1.5 bg-[#fdc72d] hover:bg-[#eab318] text-[#0e3934] shadow-xs cursor-pointer rounded-xl justify-center"
-            >
-              <Video className="h-3.5 w-3.5" />
-              <span>{data.headerActions?.joinRoom?.[lang] || data.headerActions?.joinRoom?.gu || ""}</span>
-            </Button>
+            {hasUpcomingConsultation && (
+              <Button
+                onClick={() => router.push("/dashboard/consultations")}
+                size="sm"
+                className="w-full sm:w-auto h-9 px-4 text-xs font-bold gap-1.5 bg-[#fdc72d] hover:bg-[#eab318] text-[#0e3934] shadow-xs cursor-pointer rounded-xl justify-center"
+              >
+                <Video className="h-3.5 w-3.5" />
+                <span>{data.headerActions?.joinRoom?.[lang] || data.headerActions?.joinRoom?.gu || ""}</span>
+              </Button>
+            )}
           </div>
         </div>
 
-        {/* 4 Clean Summary Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {data.metrics.map((m, idx) => (
-            <div
-              key={idx}
-              onClick={() => router.push(m.href)}
-              className="bg-card dark:bg-[#0d3631] rounded-xl p-4 border border-border/70 shadow-2xs hover:border-[#fdc72d]/60 hover:shadow-sm transition-all cursor-pointer relative flex flex-col justify-between group"
-            >
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
-                    {m.title?.[lang] || m.title?.gu || m.title || ''}
-                  </span>
-                  <div className="text-lg font-black text-foreground mt-1">
-                    {m.value?.[lang] || m.value?.gu || (typeof m.value === 'string' ? m.value : '')}
+        {/* 3 Real Account Summary Metric Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          {accountMetrics.map((m, idx) => {
+            const rawSub = m.subtitle?.[lang] || m.subtitle?.gu || (typeof m.subtitle === 'string' ? m.subtitle : '')
+            const subtitle = isInvalidValue(rawSub) ? "" : rawSub
+            return (
+              <div
+                key={m.id || idx}
+                onClick={() => router.push(m.href)}
+                className="bg-card dark:bg-[#0d3631] rounded-xl p-4 border border-border/70 shadow-2xs hover:border-[#fdc72d]/60 hover:shadow-sm transition-all cursor-pointer relative flex flex-col justify-between group"
+              >
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
+                      {m.title?.[lang] || m.title?.gu || m.title || ''}
+                    </span>
+                    <div className="text-lg font-black text-foreground mt-1">
+                      {m.value?.[lang] || m.value?.gu || (typeof m.value === 'string' ? m.value : '')}
+                    </div>
+                  </div>
+                  <div className="w-8 h-8 rounded-lg bg-muted/60 dark:bg-[#0f3c36] text-[#8a6800] dark:text-[#fdc72d] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    {m.icon === "history_edu" && <BookOpen className="h-4 w-4" />}
+                    {m.icon === "local_shipping" && <Truck className="h-4 w-4" />}
+                    {m.icon === "calendar_month" && <Calendar className="h-4 w-4" />}
+                    {m.icon === "auto_awesome" && <Sparkles className="h-4 w-4" />}
                   </div>
                 </div>
-                <div className="w-8 h-8 rounded-lg bg-muted/60 dark:bg-[#0f3c36] text-[#8a6800] dark:text-[#fdc72d] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  {m.icon === "history_edu" && <BookOpen className="h-4 w-4" />}
-                  {m.icon === "local_shipping" && <Truck className="h-4 w-4" />}
-                  {m.icon === "calendar_month" && <Calendar className="h-4 w-4" />}
-                  {m.icon === "auto_awesome" && <Sparkles className="h-4 w-4" />}
+
+                <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span className="truncate text-xs">{subtitle}</span>
+                  <span className="text-xs font-bold text-[#8a6800] dark:text-[#fdc72d] group-hover:underline shrink-0">
+                    {m.cta?.[lang] || m.cta?.gu || (typeof m.cta === 'string' ? m.cta : '')}
+                  </span>
                 </div>
               </div>
-
-              <div className="mt-3 pt-2.5 border-t border-border/40 flex items-center justify-between text-xs text-muted-foreground">
-                <span className="truncate text-xs">{m.subtitle?.[lang] || m.subtitle?.gu || (typeof m.subtitle === 'string' ? m.subtitle : '—')}</span>
-                <span className="text-xs font-bold text-[#8a6800] dark:text-[#fdc72d] group-hover:underline">
-                  {m.cta?.[lang] || m.cta?.gu || (typeof m.cta === 'string' ? m.cta : '')}
-                </span>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
 
         {/* 4 Clean Summary Widgets Grid (2x2 Grid) */}
@@ -476,7 +451,7 @@ function DashboardClient({ data }) {
                   {isEn ? "Unlimited Vault Storage" : "સંપૂર્ણ સુરક્ષિત વોલ્ટ"}
                 </span>
                 <Button
-                  onClick={() => setAddKundliOpen(true)}
+                  onClick={() => router.push("/dashboard/kundli")}
                   variant="ghost"
                   size="sm"
                   className="h-8 text-xs font-bold text-[#8a6800] dark:text-[#fdc72d] hover:bg-[#fdc72d]/10 px-3 cursor-pointer"
@@ -508,6 +483,8 @@ function DashboardClient({ data }) {
                   {data.savedKundlis.list.map((k) => {
                     const personName = k.name?.[lang] || k.name?.gu || k.name || ""
                     const personInitial = personName ? personName.charAt(0) : "•"
+                    const rawRashiLagna = k.rashiLagna?.[lang] || k.rashiLagna?.gu || ""
+                    const hasRashiLagna = !isInvalidValue(rawRashiLagna)
                     return (
                       <Link
                         key={k.id}
@@ -525,9 +502,11 @@ function DashboardClient({ data }) {
                             ({k.relation?.[lang] || k.relation?.gu || k.relation || ""})
                           </span>
                         </div>
-                        <span className="text-[11px] font-medium text-muted-foreground shrink-0">
-                          {k.rashiLagna?.[lang] || k.rashiLagna?.gu || ""}
-                        </span>
+                        {hasRashiLagna && (
+                          <span className="text-[11px] font-medium text-muted-foreground shrink-0">
+                            {rawRashiLagna}
+                          </span>
+                        )}
                       </Link>
                     )
                   })}
@@ -539,7 +518,7 @@ function DashboardClient({ data }) {
                   {data.savedKundlis.list.length} {isEn ? "Charts in Vault" : "કુંડળીઓ સંગ્રહિત"}
                 </span>
                 <Button
-                  onClick={() => setAddKundliOpen(true)}
+                  onClick={() => router.push("/dashboard/kundli")}
                   variant="ghost"
                   size="sm"
                   className="h-7 text-xs font-bold text-[#8a6800] dark:text-[#fdc72d] hover:bg-[#fdc72d]/10 px-2 cursor-pointer"
@@ -554,77 +533,6 @@ function DashboardClient({ data }) {
         </div>
 
       </div>
-
-      {/* Quick Add Kundli Modal */}
-      <Dialog open={addKundliOpen} onOpenChange={setAddKundliOpen}>
-        <DialogContent className="sm:max-w-md bg-card dark:bg-[#0d3631] border-border">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-foreground flex items-center gap-2">
-              <BookOpen className="h-4 w-4 text-[#8a6800] dark:text-[#fdc72d]" />
-              <span>{isEn ? "Add New Family Member" : "નવી કુંડળી ઉમેરો"}</span>
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              {isEn ? "Enter birth information to save to your Kundli vault." : "વોલ્ટમાં સાચવવા માટે પરિવારના સભ્યની જન્મ વિગત દાખલ કરો."}
-            </DialogDescription>
-          </DialogHeader>
-
-          <form onSubmit={handleSaveKundli} className="space-y-3 py-2">
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">
-                {isEn ? "Full Name" : "પૂરું નામ"} <span className="text-destructive">*</span>
-              </label>
-              <Input
-                required
-                value={newKundliName}
-                onChange={(e) => setNewKundliName(e.target.value)}
-                placeholder={isEn ? "e.g. Kalpeshbhai Parekh" : "દા.ત. કલ્પેશભાઈ પારેખ"}
-                className="h-9 text-xs"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">
-                  {isEn ? "Relationship" : "સંબંધ"}
-                </label>
-                <select
-                  value={newKundliRelation}
-                  onChange={(e) => setNewKundliRelation(e.target.value)}
-                  className="w-full h-9 rounded-md border border-input bg-background px-2.5 py-1 text-xs font-medium"
-                >
-                  <option value="માતા (Mother)">માતા (Mother)</option>
-                  <option value="પિતા (Father)">પિતા (Father)</option>
-                  <option value="ભાઈ (Brother)">ભાઈ (Brother)</option>
-                  <option value="બહેન (Sister)">બહેન (Sister)</option>
-                  <option value="સંતાન (Child)">સંતાન (Child)</option>
-                  <option value="અન્ય (Other)">અન્ય (Other)</option>
-                </select>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-foreground">
-                  {isEn ? "Birth City" : "જન્મ શહેર"}
-                </label>
-                <Input
-                  value={newKundliCity}
-                  onChange={(e) => setNewKundliCity(e.target.value)}
-                  placeholder="અમદાવાદ"
-                  className="h-9 text-xs"
-                />
-              </div>
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button type="button" variant="outline" onClick={() => setAddKundliOpen(false)} className="h-8 text-xs">
-                {isEn ? "Cancel" : "રદ કરો"}
-              </Button>
-              <Button type="submit" className="h-8 bg-[#fdc72d] hover:bg-[#eab318] text-[#0e3934] font-bold text-xs">
-                {isEn ? "Save Kundli" : "કુંડળી સેવ કરો"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
     </DashboardShell>
   )
 }
