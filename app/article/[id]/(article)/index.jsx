@@ -7,7 +7,6 @@ import { useParams } from "next/navigation"
 import { Share2 } from "lucide-react"
 
 import { ArticlePaywall } from "@/components/article-paywall"
-import { AudioArticlePlayer } from "@/components/audio-article-player"
 import { useLanguage } from "@/components/language-provider"
 import { PageShell, PageTitle } from "@/components/page-shell"
 import { SafeImage } from "@/components/ui/safe-image"
@@ -199,7 +198,6 @@ export default function ArticleDetailClient({ initialId, initialArticle }) {
 
   const author = t(article.author?.name)
   const meta = [author && (isEn ? `By ${author}` : author), t(article.date), t(article.readTime)].filter(Boolean).join(", ")
-  const audioText = t(article.audioText)
 
   return (
     <PageShell activeCategory={currentCategoryNavId}>
@@ -222,12 +220,6 @@ export default function ArticleDetailClient({ initialId, initialArticle }) {
         {article.heroImage && (
           <div className="relative mt-6 aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
             <SafeImage src={article.heroImage} alt={article.heroImageAlt || t(article.title)} fill loading="eager" fetchPriority="high" sizes="(min-width: 768px) 768px, 100vw" className="object-cover" />
-          </div>
-        )}
-
-        {hasActiveSub && audioText && (
-          <div className="mt-6">
-            <AudioArticlePlayer articleText={audioText} lang={lang} title={isEn ? "Listen to this article" : "આ લેખ સાંભળો"} />
           </div>
         )}
 
