@@ -10,7 +10,6 @@ export const metadata = {
     "નોંધણી",
     "Free Kundali Registration",
     "Vedic Astrology Sign Up",
-    "Dr. Vishal Modi Membership",
     "Astrology Account Gujarat"
   ],
   alternates: {
@@ -20,7 +19,7 @@ export const metadata = {
   openGraph: {
     images: [OG_IMAGE],
     title: "Create Your Vedic Account | The Astro Code Registration",
-    description: "Sign up today to receive free Janam Kundali analysis, daily Rashifal, and exclusive Vedic membership perks.",
+    description: "Create an account to save your kundli details, follow your orders and book a consultation.",
     url: "/register",
     siteName: "The Astro Code",
     locale: "gu_IN",

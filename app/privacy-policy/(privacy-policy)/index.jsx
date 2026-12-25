@@ -71,6 +71,15 @@ export default function PrivacyPolicyClient() {
                 {t(item.desc)}
               </Point>
             ))}
+            {sec2.dataCards.map((card) => (
+              <Point key={card.title.en} title={t(card.title)}>
+                <ul className="list-disc space-y-1 pl-5">
+                  {card.items.map((item) => (
+                    <li key={item.en}>{t(item)}</li>
+                  ))}
+                </ul>
+              </Point>
+            ))}
             <Point title={isEn ? "Deleting your details" : "તમારી વિગતો દૂર કરવી"}>
               {isEn ? "You can delete your account, saved kundlis and addresses from " : "તમારું એકાઉન્ટ, સાચવેલી કુંડળી અને સરનામાં અહીંથી દૂર કરી શકો છો: "}
               <Link href="/dashboard/settings" className={TEXT_LINK}>

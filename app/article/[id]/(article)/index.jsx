@@ -16,6 +16,7 @@ import { useArticle } from "@/lib/api/hooks/use-article"
 import { useAuth } from "@/lib/api/hooks/use-auth"
 import { useHomeData } from "@/lib/api/hooks/use-home-data"
 import { subscriptionService } from "@/lib/api/services/subscription"
+import { MEMBERSHIP_ENABLED } from "@/lib/config/membership"
 import { OUTLINE_CTA, PRIMARY_CTA, TEXT_LINK } from "@/lib/config/ui"
 
 function ArticleUnavailable({ lang, onRetry }) {
@@ -79,7 +80,7 @@ export default function ArticleDetailClient({ initialId, initialArticle }) {
     }
   }, [isAuthenticated])
   const hasActiveSub = isAuthenticated && subscribed
-  const isLocked = article?.isLocked !== undefined ? article.isLocked && !hasActiveSub : !hasActiveSub
+  const isLocked = MEMBERSHIP_ENABLED && (article?.isLocked !== undefined ? article.isLocked && !hasActiveSub : !hasActiveSub)
 
   // The phone's own share sheet where there is one, else copy the link
   const handleShare = async () => {
