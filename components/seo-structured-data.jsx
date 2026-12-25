@@ -17,8 +17,8 @@ export function GlobalJsonLd() {
     "logo": {
       "@type": "ImageObject",
       "url": `${siteUrl}/logo.png`,
-      "width": 800,
-      "height": 800,
+      "width": 519,
+      "height": 370,
       "caption": "The Astro Code Logo"
     },
     "image": `${siteUrl}/logo.png`,
@@ -40,7 +40,7 @@ export function GlobalJsonLd() {
     "contactPoint": [
       {
         "@type": "ContactPoint",
-        "telephone": "+91-9825000000",
+        "telephone": "+91-9825026388",
         "contactType": "Customer Service & Consultation Inquiries",
         "areaServed": "IN",
         "availableLanguage": ["Gujarati", "Hindi", "English"]

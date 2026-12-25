@@ -1,5 +1,4 @@
-import { getCatalogSlugs } from "@/lib/api/server/catalog"
-import { getArticleSlugs } from "@/lib/api/server/articles"
+import { getSitemapData, getArticleCategories } from "@/lib/api/server/sitemap"
 
 /**
  * Next.js App Router - Dynamic Comprehensive Sitemap Generation
@@ -12,91 +11,72 @@ import { getArticleSlugs } from "@/lib/api/server/articles"
  */
 export default async function sitemap() {
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://theastrocode.com"
-  const currentDate = new Date().toISOString()
 
   // Live slugs from the backend.
-  const [liveCatalog, liveArticleSlugs] = await Promise.all([getCatalogSlugs(), getArticleSlugs()])
+  const [live, articleCategories] = await Promise.all([getSitemapData(), getArticleCategories()])
 
   // 1. Core Primary Static Pages (High Authority Public Landing Pages)
   const staticPages = [
     {
       url: `${baseUrl}`,
-      lastModified: currentDate,
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
       url: `${baseUrl}/dainik-panchang`,
-      lastModified: currentDate,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
+      url: `${baseUrl}/appointment`,
+      changeFrequency: "weekly",
+      priority: 0.9,
+    },
+    {
       url: `${baseUrl}/myshop`,
-      lastModified: currentDate,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
       url: `${baseUrl}/categories`,
-      lastModified: currentDate,
       changeFrequency: "weekly",
       priority: 0.8,
     },
     {
       url: `${baseUrl}/numerology`,
-      lastModified: currentDate,
       changeFrequency: "monthly",
       priority: 0.6
     },
     {
       url: `${baseUrl}/about-us`,
-      lastModified: currentDate,
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${baseUrl}/contact-us`,
-      lastModified: currentDate,
       changeFrequency: "monthly",
       priority: 0.7,
     },
     {
       url: `${baseUrl}/privacy-policy`,
-      lastModified: currentDate,
       changeFrequency: "monthly",
       priority: 0.5,
     },
   ]
 
-  // 2. Dynamic Shop Categories (/myshop/[category])
-  const categorySlugs = liveCatalog.categories
-  const categoryPages = categorySlugs.map((slug) => ({
-    url: `${baseUrl}/myshop/${slug}`,
-    lastModified: currentDate,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }))
+  const toEntries = (items, prefix, priority = 0.8) =>
+    [...new Map(items.map((item) => [item.slug, item])).values()].map(({ slug, updatedAt }) => ({
+      url: `${baseUrl}${prefix}/${slug}`,
+      ...(updatedAt ? { lastModified: updatedAt } : {}),
+      changeFrequency: "weekly",
+      priority,
+    }))
 
-  // 3. Dynamic Consecrated Products Catalog (/myshop/product/[id])
-  const productIds = liveCatalog.products
-  const uniqueProductIds = Array.from(new Set(productIds))
-  const productPages = uniqueProductIds.map((id) => ({
-    url: `${baseUrl}/myshop/product/${id}`,
-    lastModified: currentDate,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }))
-
-  // 4. Dynamic Editorial & Scriptural Articles (/article/[id])
-  const articleIds = liveArticleSlugs
-  const uniqueArticleIds = Array.from(new Set(articleIds))
-  const articlePages = uniqueArticleIds.map((id) => ({
-    url: `${baseUrl}/article/${id}`,
-    lastModified: currentDate,
-    changeFrequency: "weekly",
-    priority: 0.8,
-  }))
-
-  return [...staticPages, ...categoryPages, ...productPages, ...articlePages]
+  return [
+    ...staticPages,
+    ...toEntries(articleCategories, "/category", 0.7),
+    ...toEntries(live.categories, "/myshop"),
+    ...toEntries(live.products, "/myshop/product"),
+    ...toEntries(live.articles, "/article"),
+  ]
 }

@@ -3,23 +3,12 @@
 import * as React from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import {
-  Lock,
-  Sparkles,
-  CheckCircle,
-  Crown,
-  ShieldCheck,
-  Loader2,
-  ArrowRight,
-  Flame,
-} from "lucide-react"
-
 import { Skeleton } from "@/components/ui/skeleton"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { toast } from "@/components/ui/sonner"
 import { useAuth } from "@/lib/api/hooks/use-auth"
 import { subscriptionService } from "@/lib/api/services/subscription"
+import { PRIMARY_CTA, TEXT_LINK } from "@/lib/config/ui"
+import { formatDigits } from "@/lib/utils"
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -202,172 +191,85 @@ export function ArticlePaywall({ lang = "gu", onUnlocked }) {
     }
   }
 
+  const isEn = lang === "en"
+
   return (
-    <div className="relative my-8 overflow-hidden rounded-2xl border border-[#d9c58e]/60 bg-[#fbf8ef] p-5 shadow-sm dark:border-[#fdc72d]/20 dark:bg-[#0b2925] sm:p-7">
-      {/* Decorative Top Accent Glow */}
-      <div className="absolute top-0 inset-x-0 h-1 bg-[#fdc72d]" />
+    <section className="article-paywall mt-3 rounded-2xl border border-border bg-card p-5 text-base leading-relaxed sm:p-7" aria-labelledby="paywall-title">
+      <h2 id="paywall-title" className="text-xl font-bold leading-snug sm:text-2xl">
+        {isEn ? "Become a member to read the rest" : "આગળ વાંચવા માટે સભ્ય બનો"}
+      </h2>
 
-      <div className="relative z-10 flex flex-col items-center text-center max-w-2xl mx-auto">
-        {/* Emblem Badge */}
-        <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#806315] dark:text-[#fdc72d] mb-3">
-          <Crown className="h-4 w-4" />
-          <span>
-            {lang === "gu"
-              ? "પ્રીમિયમ વૈદિક વિજ્ઞાન સદસ્યતા"
-              : "Premium Vedic Wisdom Pass"}
-          </span>
-        </div>
-
-        {/* Headline */}
-        <h3 className="text-xl sm:text-2xl font-bold text-[#0e3934] dark:text-[#f8f7f4] tracking-tight leading-snug">
-          {lang === "gu"
-            ? "આગળનો સંપૂર્ણ લેખ વાંચવા માટે સદસ્ય બનો"
-            : "Subscribe to Unlock the Complete Sacred Article"}
-        </h3>
-
-        {/* Subtitle */}
-        <p className="mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
-          {lang === "gu"
-            ? "મહાન શક્તિપીઠો, જ્યોતિષ રહસ્યો, સિદ્ધ મુહૂર્ત અને પ્રાચીન મંત્રોનું અમર્યાદિત ગહન વાચન મેળવવા માટે આજે જ સભ્યપદ પસંદ કરો."
-            : "Gain unlimited access to deep Vedic wisdom, celestial muhurats, secret rituals, and ad-free spiritual knowledge."}
+      {(planLoadFailed || errorMessage) && (
+        <p role="alert" className="mt-4 text-base font-semibold text-destructive">
+          {planLoadFailed ? (isEn ? "The plans did not load." : "યોજનાઓ લોડ થઈ નથી.") : errorMessage}
         </p>
+      )}
 
-        {/* Error message */}
-        {(planLoadFailed || errorMessage) && (
-          <div role="alert" className="w-full mt-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-300 text-xs sm:text-sm font-medium">
-            {planLoadFailed ? (lang === "gu" ? "યોજનાઓ લોડ થઈ શકી નથી." : "Unable to load plans.") : errorMessage}
-          </div>
-        )}
-
-        {/* Plan Cards Grid */}
-        <fieldset className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-3 w-full mt-5 text-left" disabled={submitting}>
-          <legend className="sr-only">{lang === "gu" ? "યોજના પસંદ કરો" : "Choose a subscription plan"}</legend>
-          {loadingPlans && plans.length === 0 && [0, 1].map((index) => (
-            <div key={index} className="space-y-3 rounded-2xl border border-border bg-card p-5">
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-8 w-24" />
-              <Skeleton className="h-4 w-full" />
-              <Skeleton className="h-4 w-4/5" />
-            </div>
-          ))}
-          {plans.map((plan) => {
-            const isSelected = plan.id === selectedPlanId
-            const isPopular = plan.is_popular
-            const planFeatures =
-              lang === "gu"
-                ? plan.features_gu || plan.features || []
-                : plan.features_en || plan.features || []
-
-            return (
-              <label
-                key={plan.id}
-                className={`relative flex min-w-0 flex-col p-4 sm:p-5 rounded-xl cursor-pointer transition-colors duration-200 border focus-within:ring-2 focus-within:ring-[#fdc72d] focus-within:ring-offset-2 focus-within:ring-offset-background ${
-                  isSelected
-                    ? "border-[#00685d] bg-white ring-1 ring-[#00685d] dark:border-[#79c6b8] dark:bg-[#123c35] dark:ring-[#79c6b8]"
-                    : "border-border bg-card hover:border-[#00685d]/50 dark:bg-[#102e29]"
-                }`}
-              >
-                {/* Popular Pill */}
-                {isPopular && (
-                  <div className="absolute -top-3 right-4 inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#fdc72d] text-[#0e3934] text-[11px] font-black uppercase tracking-wider shadow-sm">
-                    <Flame className="h-3 w-3 fill-slate-900" />
-                    <span>{lang === "gu" ? "લોકપ્રિય" : "Popular"}</span>
-                  </div>
-                )}
-
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h4 className="font-bold text-base sm:text-lg text-[#0e3934] dark:text-white">
-                      {lang === "gu" ? plan.name_gu : plan.name_en}
-                    </h4>
-                    <input
-                      type="radio"
-                      name="article-subscription-plan"
-                      value={plan.id}
-                      checked={isSelected}
-                      onChange={() => setSelectedPlanId(plan.id)}
-                      aria-label={lang === "gu" ? plan.name_gu : plan.name_en}
-                      className="size-4 shrink-0 accent-[#00685d] dark:accent-[#fdc72d]"
-                    />
-                  </div>
-
-                  {/* Price */}
-                  <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="text-3xl font-bold tracking-tight text-[#00685d] dark:text-[#52c7bb]">
-                      ₹{Math.round(plan.price)}
-                    </span>
-                    <span className="text-xs font-semibold text-muted-foreground">
-                      / {lang === "gu" ? plan.duration_label_gu : plan.duration_label_en}
-                    </span>
-                  </div>
-
-                  {/* Features list */}
-                  <ul className="mt-4 space-y-2.5 border-t border-border/70 pt-4 text-sm text-muted-foreground">
-                    {planFeatures.slice(0, 3).map((feat, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <CheckCircle className="h-4 w-4 text-[#00685d] dark:text-[#79c6b8] shrink-0 mt-0.5" />
-                        <span className="leading-snug">{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </label>
-            )
-          })}
-        </fieldset>
-
-        {/* CTA Button */}
-        <div className="w-full mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Button
-            size="lg"
-            onClick={planLoadFailed ? retryPlans : handleSubscribe}
-            disabled={submitting || loadingPlans || (!selectedPlan && !planLoadFailed)}
-            className="w-full sm:w-auto min-h-11 px-7 py-3 rounded-xl bg-[#00685d] hover:bg-[#00564d] text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
-          >
-            {planLoadFailed ? (
-              lang === "gu" ? "ફરી પ્રયાસ કરો" : "Retry loading plans"
-            ) : !selectedPlan ? (
-              loadingPlans ? (lang === "gu" ? "લોડ થઈ રહ્યું છે…" : "Loading plans…") : (lang === "gu" ? "યોજના ઉપલબ્ધ નથી" : "No plans available")
-            ) : submitting ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin" />
-                <span>{lang === "gu" ? "પ્રક્રિયા ચાલુ છે..." : "Processing..."}</span>
-              </>
-            ) : (
-              <>
-                <Lock className="h-4 w-4" />
-                <span>
-                  {lang === "gu"
-                    ? `₹${Math.round(selectedPlan.price)} માં અનલોક કરો`
-                    : `Unlock for ₹${Math.round(selectedPlan.price)}`}
-                </span>
-                <ArrowRight className="h-4 w-4 ml-1" />
-              </>
-            )}
-          </Button>
-
-          {!isAuthenticated && (
-            <Link
-              href={`/login?redirect=${encodeURIComponent(pathname || "/")}`}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white underline underline-offset-4"
+      <fieldset className="mt-5 grid min-w-0 gap-3 sm:grid-cols-2" disabled={submitting}>
+        <legend className="sr-only">{isEn ? "Choose a plan" : "યોજના પસંદ કરો"}</legend>
+        {loadingPlans && plans.length === 0 && [0, 1].map((index) => <Skeleton key={index} className="h-40 rounded-xl" />)}
+        {plans.map((plan) => {
+          const isSelected = plan.id === selectedPlanId
+          const features = (isEn ? plan.features_en : plan.features_gu) || plan.features || []
+          const name = isEn ? plan.name_en : plan.name_gu
+          return (
+            <label
+              key={plan.id}
+              className={`flex min-w-0 cursor-pointer gap-3 rounded-xl border p-4 focus-within:ring-3 focus-within:ring-[#00685d]/40 ${
+                isSelected ? "border-[#00685d] ring-1 ring-[#00685d] dark:border-[#6ed8c8] dark:ring-[#6ed8c8]" : "border-foreground/25"
+              }`}
             >
-              {lang === "gu" ? "પહેલેથી સભ્ય છો? લૉગિન કરો" : "Already a member? Sign In"}
-            </Link>
-          )}
-        </div>
+              <input
+                type="radio"
+                name="article-subscription-plan"
+                value={plan.id}
+                checked={isSelected}
+                onChange={() => setSelectedPlanId(plan.id)}
+                aria-label={name}
+                className="mt-1 size-5 shrink-0 accent-[#00685d]"
+              />
+              <span className="min-w-0">
+                <span className="block font-semibold">{name}</span>
+                <span className="mt-1 block">
+                  <strong className="text-2xl">{formatDigits(`₹${Math.round(plan.price)}`, lang)}</strong>{" "}
+                  <span className="text-muted-foreground">/ {isEn ? plan.duration_label_en : plan.duration_label_gu}</span>
+                </span>
+                {features.length > 0 && (
+                  <span className="mt-2 block text-[15px] text-muted-foreground">
+                    {features.slice(0, 3).map((feature) => (
+                      <span key={feature} className="block">
+                        {feature}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </span>
+            </label>
+          )
+        })}
+      </fieldset>
 
-        {/* Trust Badges */}
-        <div className="mt-5 pt-4 w-full border-t border-border/60 flex flex-wrap items-center justify-center gap-4 sm:gap-8 text-xs text-muted-foreground">
-          <div className="flex items-center gap-1.5 font-medium">
-            <ShieldCheck className="h-4 w-4 text-[#00685d] dark:text-[#79c6b8]" />
-            <span>{lang === "gu" ? "સુરક્ષિત Razorpay ચુકવણી" : "Secured by Razorpay"}</span>
-          </div>
-          <div className="flex items-center gap-1.5 font-medium">
-            <Sparkles className="h-4 w-4 text-[#94700b] dark:text-[#fdc72d]" />
-            <span>{lang === "gu" ? "ત્વરિત ઍક્સેસ" : "Instant Activation"}</span>
-          </div>
-        </div>
+      <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <button
+          type="button"
+          onClick={planLoadFailed ? retryPlans : handleSubscribe}
+          disabled={submitting || loadingPlans || (!selectedPlan && !planLoadFailed)}
+          className={`${PRIMARY_CTA} w-full sm:w-auto`}
+        >
+          {planLoadFailed
+            ? isEn ? "Try again" : "ફરી પ્રયાસ કરો"
+            : !selectedPlan
+              ? loadingPlans ? (isEn ? "Loading plans…" : "લોડ થઈ રહ્યું છે…") : isEn ? "No plans right now" : "હાલ કોઈ યોજના નથી"
+              : submitting
+                ? isEn ? "Opening payment…" : "ચુકવણી ખૂલી રહી છે…"
+                : formatDigits(isEn ? `Pay ₹${Math.round(selectedPlan.price)} and read` : `₹${Math.round(selectedPlan.price)} ચૂકવીને વાંચો`, lang)}
+        </button>
+        {!isAuthenticated && (
+          <Link href={`/login?redirect=${encodeURIComponent(pathname || "/")}`} className={TEXT_LINK}>
+            {isEn ? "Already a member? Sign in" : "પહેલેથી સભ્ય છો? લૉગિન કરો"}
+          </Link>
+        )}
       </div>
-    </div>
+    </section>
   )
 }

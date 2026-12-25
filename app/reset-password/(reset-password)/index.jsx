@@ -4,16 +4,12 @@ import * as React from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { toast } from "sonner"
-import { Lock } from "lucide-react"
 
-import { AstroHeader } from "@/components/astro-header"
-import { AstroFooter } from "@/components/astro-footer"
+import { FormField, PasswordInput } from "@/components/form-field"
 import { useLanguage } from "@/components/language-provider"
-import { useHomeData } from "@/lib/api/hooks/use-home-data"
+import { PageShell, PageTitle } from "@/components/page-shell"
 import { authService } from "@/lib/api"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card } from "@/components/ui/card"
+import { PANEL, PRIMARY_CTA } from "@/lib/config/ui"
 
 const COPY = {
   gu: {
@@ -45,9 +41,8 @@ const COPY = {
 export default function ResetPasswordClient() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { lang, setLang } = useLanguage()
+  const { lang } = useLanguage()
   const copy = COPY[lang] || COPY.gu
-  const siteData = useHomeData(lang)
 
   const token = searchParams.get("token") || ""
   const email = searchParams.get("email") || ""
@@ -84,89 +79,31 @@ export default function ResetPasswordClient() {
     }
   }
 
+  if (!hasValidLink) {
+    return (
+      <PageShell activeCategory="login" width="max-w-lg">
+        <PageTitle title={copy.title} intro={copy.invalidLink} />
+        <Link href="/forgot-password" className={`${PRIMARY_CTA} mt-6`}>
+          {copy.requestNew}
+        </Link>
+      </PageShell>
+    )
+  }
+
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <AstroHeader
-        navLinks={siteData.navLinks}
-        config={siteData.config}
-        topBar={siteData.topBar}
-        activeCategory="login"
-        cartCount={0}
-        onSelectCategory={(id) => {
-          if (id === "home") router.push("/")
-          else if (id === "about-us") router.push("/about-us")
-          else if (id === "dainik-panchang") router.push("/dainik-panchang")
-          else if (id === "categories") router.push("/categories")
-          else if (id === "contact-us") router.push("/contact-us")
-          else if (id === "shop" || id === "cart" || id === "myshop") router.push("/myshop")
-        }}
-        lang={lang}
-        onToggleLang={(newLang) => setLang(newLang)}
-      />
-
-      <main className="flex-1 w-full bg-background pt-8 pb-16">
-        <div className="w-full max-w-md mx-auto px-4">
-          <Card className="p-6 space-y-5">
-            <div className="space-y-1">
-              <h1 className="text-xl font-extrabold">{copy.title}</h1>
-              <p className="text-sm text-muted-foreground">{copy.subtitle}</p>
-            </div>
-
-            {hasValidLink ? (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <p className="text-xs font-semibold text-muted-foreground break-all">{email}</p>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="reset-password" className="block text-xs font-bold">{copy.password}</label>
-                  <div className="flex items-center rounded-lg border border-border focus-within:ring-2 focus-within:ring-[#fdc72d]/60">
-                    <Lock className="h-4 w-4 text-muted-foreground ml-3 shrink-0" />
-                    <Input
-                      id="reset-password"
-                      type="password"
-                      required
-                      minLength={6}
-                      autoComplete="new-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="h-10 border-0 shadow-none focus-visible:ring-0 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="reset-confirm" className="block text-xs font-bold">{copy.confirm}</label>
-                  <div className="flex items-center rounded-lg border border-border focus-within:ring-2 focus-within:ring-[#fdc72d]/60">
-                    <Lock className="h-4 w-4 text-muted-foreground ml-3 shrink-0" />
-                    <Input
-                      id="reset-confirm"
-                      type="password"
-                      required
-                      minLength={6}
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="h-10 border-0 shadow-none focus-visible:ring-0 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <Button type="submit" disabled={isSubmitting} className="w-full">
-                  {copy.submit}
-                </Button>
-              </form>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-destructive">{copy.invalidLink}</p>
-                <Link href="/forgot-password" className="text-sm font-semibold underline">
-                  {copy.requestNew}
-                </Link>
-              </div>
-            )}
-          </Card>
-        </div>
-      </main>
-
-      <AstroFooter />
-    </div>
+    <PageShell activeCategory="login" width="max-w-lg">
+      <PageTitle title={copy.title} intro={email} />
+      <form onSubmit={handleSubmit} className={`${PANEL} mt-6 flex flex-col gap-5 p-5 sm:p-7`}>
+        <FormField id="reset-password" label={copy.password}>
+          <PasswordInput isEn={lang === "en"} required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </FormField>
+        <FormField id="reset-confirm" label={copy.confirm}>
+          <PasswordInput isEn={lang === "en"} required minLength={6} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+        </FormField>
+        <button type="submit" disabled={isSubmitting} className={PRIMARY_CTA}>
+          {copy.submit}
+        </button>
+      </form>
+    </PageShell>
   )
 }

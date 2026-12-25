@@ -1,3 +1,4 @@
+import { OG_IMAGE } from "@/lib/config/seo"
 import { notFound } from "next/navigation"
 import { getCategoryMeta, getAllCategorySlugs } from "@/lib/data/shop-data"
 import { getCatalogSlugs } from "@/lib/api/server/catalog"
@@ -34,6 +35,7 @@ export async function generateMetadata({ params }) {
       canonical: `/myshop/${category}`
     },
     openGraph: {
+      images: [OG_IMAGE],
       title: meta.seoTitle,
       description: meta.seoDescription,
       url: `/myshop/${category}`,
@@ -42,6 +44,7 @@ export async function generateMetadata({ params }) {
       type: "website"
     },
     twitter: {
+      images: [OG_IMAGE.url],
       card: "summary_large_image",
       title: meta.seoTitle,
       description: meta.seoDescription,

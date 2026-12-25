@@ -1,10 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { Loader2, Lock, ShieldCheck } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
 import { shopService } from "@/lib/api/services/shop"
+import { PRIMARY_CTA } from "@/lib/config/ui"
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -130,40 +129,21 @@ export function RazorpayPaymentForm({
   }, [scriptLoaded, razorpayOrderId, keyId])
 
   return (
-    <div className="flex flex-col gap-4 pt-2">
-      <div className="rounded-xl border border-border/60 bg-muted/20 p-4 text-center">
-        <p className="text-xs text-muted-foreground">
-          {lang === "gu" ? "કુલ ચૂકવવાપાત્ર રકમ" : "Total Payable Amount"}
-        </p>
-        <p className="text-2xl font-bold text-[#00685d] dark:text-[#fdc72d] mt-1">
-          {amountLabel}
-        </p>
-        <div className="flex items-center justify-center gap-1.5 mt-2 text-xs text-muted-foreground">
-          <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          <span>{lang === "gu" ? "UPI, કાર્ડ, નેટબેન્કિંગ સપોર્ટેડ" : "UPI, Cards, NetBanking Supported"}</span>
-        </div>
-      </div>
-
-      {error && <p className="text-xs font-semibold text-red-600 dark:text-red-400 text-center">{error}</p>}
-
-      <Button
-        type="button"
-        onClick={handlePay}
-        disabled={submitting}
-        className="w-full bg-[#00685d] hover:bg-[#005048] text-white font-bold text-sm rounded-xl h-11"
-      >
-        {submitting ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <>
-            <Lock className="h-4 w-4 mr-1.5" />
-            {lang === "gu" ? `હમણાં ચૂકવો ${amountLabel}` : `Pay Now ${amountLabel}`}
-          </>
-        )}
-      </Button>
-      <p className="text-xs text-center text-muted-foreground">
-        {lang === "gu" ? "Razorpay દ્વારા સુરક્ષિત ચુકવણી" : "Secure payment powered by Razorpay"}
+    <div className="flex flex-col gap-5">
+      <p className="flex items-baseline justify-between gap-4 text-base">
+        <span>{lang === "gu" ? "ચૂકવવાની રકમ" : "Amount to pay"}</span>
+        <strong className="text-2xl">{amountLabel}</strong>
       </p>
+
+      {error && (
+        <p role="alert" className="text-base font-semibold text-destructive">
+          {error}
+        </p>
+      )}
+
+      <button type="button" onClick={handlePay} disabled={submitting} className={`${PRIMARY_CTA} w-full`}>
+        {submitting ? (lang === "gu" ? "ચુકવણી ખૂલી રહી છે…" : "Opening payment…") : lang === "gu" ? "હમણાં ચૂકવો" : "Pay now"}
+      </button>
     </div>
   )
 }

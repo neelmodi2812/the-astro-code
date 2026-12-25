@@ -36,8 +36,8 @@ export async function generateMetadata({ params }) {
     }
   }
 
-  const title = `${product.name} | MyShop`
-  const description = `${product.subtitle}. 100% authentic, lab certified and ritually consecrated with Vedic mantras. Free shipping across India.`
+  const title = `${product.name} | The Astro Code`
+  const description = `${product.subtitle || product.name}. 100% authentic, lab certified and ritually consecrated with Vedic mantras. Free shipping across India.`
 
   return {
     title,
@@ -107,11 +107,15 @@ export default async function ProductPage({ params }) {
         "name": "The Astro Code",
         "url": siteUrl
       }
-    },
-    "aggregateRating": {
+    }
+  }
+
+  // Only real reviews may be reported to search engines.
+  if (product.reviewsCount > 0 && product.rating) {
+    productSchema.aggregateRating = {
       "@type": "AggregateRating",
-      "ratingValue": product.rating || 4.9,
-      "reviewCount": product.reviewsCount || 108,
+      "ratingValue": product.rating,
+      "reviewCount": product.reviewsCount,
       "bestRating": "5",
       "worstRating": "1"
     }

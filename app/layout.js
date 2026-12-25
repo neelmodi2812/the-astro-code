@@ -5,6 +5,7 @@ import { LanguageProvider } from "@/components/language-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { GlobalJsonLd } from "@/components/seo-structured-data";
+import { OG_IMAGE } from "@/lib/config/seo";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -64,10 +65,6 @@ export const metadata = {
   },
   alternates: {
     canonical: "/",
-    languages: {
-      "gu-IN": "/",
-      "en-US": "/?lang=en",
-    },
   },
   openGraph: {
     title: "The Astro Code — Unlock Happiness | વૈદિક જ્યોતિષ & પંચાંગ",
@@ -79,12 +76,7 @@ export const metadata = {
     alternateLocale: ["en_US"],
     type: "website",
     images: [
-      {
-        url: "/logo.png",
-        width: 800,
-        height: 800,
-        alt: "The Astro Code - Vedic Astrology & Spiritual Portal",
-      },
+      OG_IMAGE,
     ],
   },
   twitter: {
@@ -92,7 +84,7 @@ export const metadata = {
     title: "The Astro Code — Unlock Happiness | વૈદિક જ્યોતિષ & પંચાંગ",
     description:
       "સંપૂર્ણ વૈદિક જ્યોતિષ, સાત્વિક પંચાંગ, ચોઘડિયા અને ગોલ્ડ મેડાલિસ્ટ ડૉ. વિશાલ મોદીનું શાસ્ત્રોક્ત માર્ગદર્શન.",
-    images: ["/logo.png"],
+    images: [OG_IMAGE.url],
     creator: "@theastrocode",
   },
   robots: {
@@ -127,17 +119,29 @@ export const metadata = {
   manifest: "/manifest.webmanifest",
 };
 
+const GTM_ID = "GTM-MMZNXZB8";
+const gtmSnippet = `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_ID}');`;
+
 export default function RootLayout({ children }) {
   return (
     <html
       lang="gu"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${notoSansGujarati.variable} h-full antialiased overflow-x-hidden max-w-full`}
+      className={`${geistSans.variable} ${geistMono.variable} ${notoSansGujarati.variable} h-full antialiased max-w-full`}
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: gtmSnippet }} />
         <GlobalJsonLd />
       </head>
-      <body className="min-h-full flex flex-col bg-background text-foreground font-sans antialiased selection:bg-[#fdc72d]/30 selection:text-[#0e3934] overflow-x-hidden max-w-full">
+      <body className="min-h-full flex flex-col bg-background text-foreground font-sans antialiased selection:bg-[#fdc72d]/30 selection:text-[#0e3934] max-w-full">
+        <noscript>
+          <iframe
+            src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+            height="0"
+            width="0"
+            style={{ display: "none", visibility: "hidden" }}
+          />
+        </noscript>
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

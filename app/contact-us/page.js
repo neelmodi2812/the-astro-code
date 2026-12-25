@@ -14,7 +14,7 @@ export default async function ContactUsPage() {
     "@type": "LocalBusiness",
     "name": "The Astro Code - Vedic Astrology Center",
     "image": `${siteUrl}/logo.png`,
-    "telephone": "+91-9825000000",
+    "telephone": "+91-9825026388",
     "email": "contact@theastrocode.com",
     "url": `${siteUrl}/contact-us`,
     "address": {

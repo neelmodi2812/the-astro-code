@@ -1,4 +1,5 @@
 import { Suspense } from "react"
+import { notFound } from "next/navigation"
 import ArticleLoading from "./loading"
 import ArticleDetailClient from "./(article)"
 import { JsonLd } from "@/components/seo-structured-data"
@@ -35,7 +36,7 @@ export async function generateMetadata({ params }) {
 
   if (!article) {
     return {
-      title: "આર્ટિકલ મળ્યો નથી (Article Not Found) | The Astro Code",
+      title: "આર્ટિકલ મળ્યો નથી (Article Not Found)",
       description: "વિનંતી કરેલ વૈદિક આર્ટિકલ ઉપલબ્ધ નથી.",
     }
   }
@@ -45,7 +46,8 @@ export async function generateMetadata({ params }) {
     article.subtitle?.gu ||
     article.subtitle?.en ||
     "The Astro Code - વૈદિક જ્યોતિષ, સાત્વિક અધ્યાત્મ અને પૌરાણિક સંશોધન લેખ."
-  const title = rawTitle
+  // The root layout appends the brand; some titles already carry it.
+  const title = rawTitle.replace(/\s*[|–—-]\s*The Astro Code\s*$/i, "")
   const canonicalUrl = `/article/${articleId}`
   const imageUrl = article.heroImage || "/logo.png"
   const imageAlt = article.heroImageAlt || rawTitle
@@ -93,6 +95,8 @@ async function ArticleDetailContentWrapper({ params }) {
   const resolvedParams = await params
   const articleId = decodeSlug(resolvedParams?.id)
   const { live, article } = await resolveArticle(articleId)
+  if (!article) notFound()
+
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://theastrocode.com"
 
   const articleSchema = article
@@ -109,6 +113,16 @@ async function ArticleDetailContentWrapper({ params }) {
         "datePublished": article.publishedAt,
         "dateModified": article.publishedAt,
         "inLanguage": "gu",
+        "isAccessibleForFree": !article.isLocked,
+        ...(article.isLocked
+          ? {
+              "hasPart": {
+                "@type": "WebPageElement",
+                "isAccessibleForFree": false,
+                "cssSelector": ".article-paywall",
+              },
+            }
+          : {}),
         "author": {
           "@type": "Person",
           "name": article.author?.name?.gu || "Dr. Vishal Modi",
@@ -141,7 +155,7 @@ async function ArticleDetailContentWrapper({ params }) {
         "@type": "ListItem",
         "position": 2,
         "name": article?.category?.gu || "વિષય સંગ્રહ",
-        "item": `${siteUrl}/categories`,
+        "item": article.categorySlug ? `${siteUrl}/category/${article.categorySlug}` : `${siteUrl}/categories`,
       },
       {
         "@type": "ListItem",

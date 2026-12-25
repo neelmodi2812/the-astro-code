@@ -2,8 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { AlertCircle, RefreshCw, Home } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { OUTLINE_CTA, PRIMARY_CTA } from "@/lib/config/ui"
 
 /**
  * Root Error Boundary (app/error.jsx)
@@ -20,48 +19,19 @@ export default function ErrorBoundary({ error, reset }) {
   }, [error])
 
   return (
-    <main
-      role="alert"
-      className="min-h-[65vh] flex items-center justify-center px-4 py-16"
-    >
-      <div className="max-w-md w-full text-center space-y-6 p-8 rounded-2xl border border-border/60 bg-card/70 backdrop-blur shadow-lg">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-500/10 text-amber-500 border border-amber-500/20">
-          <AlertCircle className="w-8 h-8" />
-        </div>
-
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            કંઈક ભૂલ થઈ છે (Something went wrong)
-          </h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            આ પૃષ્ઠ લોડ કરવામાં સમસ્યા આવી છે. કૃપા કરીને પુનઃ પ્રયાસ કરો અથવા મુખ્ય પૃષ્ઠ પર પાછા જાઓ.
-          </p>
-          {error?.digest && (
-            <p className="text-xs font-mono text-muted-foreground/70 bg-muted/40 py-1 px-2 rounded inline-block">
-              ભૂલ સંદર્ભ (Error Code): {error.digest}
-            </p>
-          )}
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-          <Button
-            onClick={() => reset()}
-            className="w-full sm:w-auto bg-[#fdc72d] hover:bg-[#e0b024] text-neutral-900 font-medium shadow-sm transition-all"
-          >
-            <RefreshCw className="w-4 h-4 mr-2" />
-            પુનઃ પ્રયાસ કરો (Try Again)
-          </Button>
-          <Button
-            asChild
-            variant="outline"
-            className="w-full sm:w-auto"
-          >
-            <Link href="/">
-              <Home className="w-4 h-4 mr-2" />
-              મુખ્ય પૃષ્ઠ (Home)
-            </Link>
-          </Button>
-        </div>
+    <main role="alert" className="mx-auto flex min-h-[65vh] max-w-xl flex-col justify-center gap-4 px-4 py-16">
+      <h1 className="text-[28px] font-bold leading-tight text-foreground sm:text-4xl">આ પૃષ્ઠ લોડ થયું નથી</h1>
+      <p className="text-base leading-relaxed text-muted-foreground sm:text-lg">
+        ફરી પ્રયાસ કરો, અથવા હોમ પર જાઓ. <span lang="en">This page did not load. Try again, or go to the home page.</span>
+      </p>
+      {error?.digest && <p className="text-sm text-muted-foreground">Error code: {error.digest}</p>}
+      <div className="mt-2 flex flex-wrap gap-3">
+        <button type="button" onClick={() => reset()} className={PRIMARY_CTA}>
+          ફરી પ્રયાસ કરો (Try again)
+        </button>
+        <Link href="/" className={OUTLINE_CTA}>
+          હોમ (Home)
+        </Link>
       </div>
     </main>
   )

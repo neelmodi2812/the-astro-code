@@ -11,13 +11,8 @@ import {
   ShoppingBag,
   Menu,
   X,
-  MessageCircle,
   Clock,
-  ChevronLeft,
-  ChevronRight,
-  Info,
   LogIn,
-  UserPlus,
   LayoutDashboard,
   Sparkles,
   MapPin,
@@ -45,8 +40,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuLabel
+  DropdownMenuSeparator
 } from "@/components/ui/dropdown-menu"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { useLanguage } from "@/components/language-provider"
@@ -170,36 +164,6 @@ export function AstroHeader({
     setMobileMenuOpen(false)
   }, [pathname])
 
-  const navScrollRef = React.useRef(null)
-  const [canScrollLeft, setCanScrollLeft] = React.useState(false)
-  const [canScrollRight, setCanScrollRight] = React.useState(false)
-
-  const checkNavScroll = React.useCallback(() => {
-    if (!navScrollRef.current) return
-    const { scrollLeft, scrollWidth, clientWidth } = navScrollRef.current
-    setCanScrollLeft(scrollLeft > 6)
-    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 6)
-  }, [])
-
-  React.useEffect(() => {
-    checkNavScroll()
-    const el = navScrollRef.current
-    if (el) {
-      el.addEventListener("scroll", checkNavScroll, { passive: true })
-    }
-    window.addEventListener("resize", checkNavScroll)
-    return () => {
-      if (el) el.removeEventListener("scroll", checkNavScroll)
-      window.removeEventListener("resize", checkNavScroll)
-    }
-  }, [checkNavScroll, navLinks])
-
-  const scrollNav = (direction) => {
-    if (!navScrollRef.current) return
-    const offset = direction === "left" ? -240 : 240
-    navScrollRef.current.scrollBy({ left: offset, behavior: "smooth" })
-  }
-
   const toggleExpand = (catId) => {
     setExpandedCategory((prev) => (prev === catId ? null : catId))
   }
@@ -223,13 +187,6 @@ export function AstroHeader({
     if (itemId === "jyotirling" || itemId === "jyotirlinga") return "/category/jyotirling"
     return `/category/${itemId}`
   }
-
-  const [optimisticNavId, setOptimisticNavId] = React.useState(null)
-
-  // Clear optimistic override when route or prop changes
-  React.useEffect(() => {
-    setOptimisticNavId(null)
-  }, [pathname, activeCategory])
 
   const computedActiveNavId = React.useMemo(() => {
     if (pathname === "/") {
@@ -281,14 +238,8 @@ export function AstroHeader({
     return ""
   }, [pathname, activeCategory, navLinks, submenus])
 
-  const activeNavId = optimisticNavId || computedActiveNavId
-
   const checkIsActive = React.useCallback(
     (item) => {
-      if (optimisticNavId) {
-        return optimisticNavId === item.id
-      }
-
       const subItems = getSubItems(item)
       const hasSub = Boolean(item.hasSubmenu && subItems.length > 0)
 
@@ -327,72 +278,102 @@ export function AstroHeader({
       // Single route item (e.g. "home", "dainik-panchang", "myshop"):
       return computedActiveNavId === item.id
     },
-    [optimisticNavId, submenus, pathname, activeCategory, computedActiveNavId, getSubItems]
+    [submenus, pathname, activeCategory, computedActiveNavId, getSubItems]
   )
 
-  // The strip scrolls sideways, so bring the selected item into view instead of leaving it off-screen.
-  React.useEffect(() => {
-    const nav = navScrollRef.current
-    const el = nav?.querySelector(`[data-nav-id="${CSS.escape(activeNavId || "")}"]`)
-    if (!nav || !el) return
-    const target = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2
-    nav.scrollTo({ left: Math.max(0, target), behavior: "smooth" })
-  }, [activeNavId, navLinks])
+  // Desktop shows five links; every article category sits in one "Articles" menu.
+  const articleCategories = React.useMemo(() => {
+    const top = navLinks.filter((item) => item.hasSubmenu && item.id !== "more").map((item) => ({ label: item.label, href: item.href || `/category/${item.id}` }))
+    const rest = (submenus.more || []).filter((item) => item.isCategory).map((item) => ({ label: item.label?.[lang] || item.label?.gu, href: item.href }))
+    return [...top, ...rest]
+  }, [navLinks, submenus, lang])
+  const inArticles = /^\/(article|category|categories)(\/|$)/.test(pathname || "")
+  const desktopLink = (active) =>
+    `inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[15px] outline-none transition-colors focus-visible:ring-3 focus-visible:ring-[#00685d] dark:focus-visible:ring-[#fdc72d] ${
+      active ? "font-bold text-[#00685d] dark:text-[#6ed8c8]" : "font-medium text-foreground hover:text-[#00685d] dark:hover:text-[#6ed8c8]"
+    }`
+  const pageLink = (href, label) => {
+    const active = href === "/" ? pathname === "/" : Boolean(pathname?.startsWith(href))
+    return (
+      <Link href={href} aria-current={active ? "page" : undefined} className={desktopLink(active)}>
+        {label}
+      </Link>
+    )
+  }
 
   return (
-    <header className="sticky top-0 w-full z-50 shadow-[0_4px_20px_-2px_rgba(37,26,0,0.12)] transition-all">
+    <header className="sticky top-0 z-50 w-full">
       <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-        {/* 1ST LAYER: UNIFIED BRAND, CELESTIAL TIMINGS & UTILITIES ROW */}
-        <div className="bg-card dark:bg-[#0c3631] py-2 sm:py-3 border-b border-[#fdc72d]/25 transition-colors w-full">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 sm:gap-4">
-            {/* Left: Brand Identity */}
-            <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-              <Link href="/" className="flex items-center group shrink-0" aria-label={config?.appName || "The Astro Code"}>
-                <Image
-                  src={config?.logoUrl || "/logo.png"}
-                  alt={config?.appName || "The Astro Code"}
-                  width={160}
-                  height={56}
-                  unoptimized
-                  className="h-10 sm:h-12 md:h-13 w-auto object-contain transition-transform group-hover:scale-105"
-                  priority
-                />
-              </Link>
-            </div>
+        <div className="w-full border-b border-border bg-card">
+          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:gap-5 lg:px-8">
+            <Link href="/" className="flex shrink-0 items-center" aria-label={config?.appName || "The Astro Code"}>
+              <Image
+                src={config?.logoUrl || "/logo.png"}
+                alt={config?.appName || "The Astro Code"}
+                width={160}
+                height={56}
+                unoptimized
+                className="h-12 w-auto object-contain lg:h-14"
+                loading="eager"
+              />
+            </Link>
 
-            {/* Right: Book Consultation, Cart, Profile, Language & Theme */}
-            <div className="flex items-center gap-2 sm:gap-2.5 xl:gap-3 shrink-0">
-              {/* Book Consultation Button (Desktop Only: md+) */}
-              <Link
-                href="/appointment"
-                className="hidden md:inline-flex bg-gradient-to-r from-[#00685d] to-[#004f47] hover:from-[#00574e] hover:to-[#00423b] text-white font-extrabold shadow-sm shadow-[#00685d]/20 hover:shadow-md transition-all cursor-pointer h-10 px-4 sm:px-5 rounded-full shrink-0 whitespace-nowrap items-center justify-center border border-[#007a6d]/30 group text-xs sm:text-sm"
+            <nav aria-label={lang === "gu" ? "મુખ્ય મેનુ" : "Main"} className="hidden flex-1 items-center lg:flex">
+              {pageLink("/", lang === "gu" ? "હોમ" : "Home")}
+              {pageLink("/dainik-panchang", lang === "gu" ? "પંચાંગ" : "Panchang")}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className={`${desktopLink(inArticles)} group cursor-pointer`}>
+                    <span>{lang === "gu" ? "લેખો" : "Articles"}</span>
+                    <ChevronDown className="size-4 transition-transform group-aria-expanded:rotate-180" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-72 rounded-xl border border-border bg-card p-1.5 shadow-lg">
+                  <DropdownMenuGroup>
+                    {[...articleCategories, { label: lang === "gu" ? "બધા લેખો" : "All articles", href: "/categories" }].map((item) => (
+                      <DropdownMenuItem key={item.href} asChild className="cursor-pointer rounded-lg px-3 py-2.5 text-[15px] text-foreground hover:bg-muted">
+                        <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
+                          {item.label}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {pageLink("/myshop", lang === "gu" ? "શોપ" : "Shop")}
+              {pageLink("/about-us", lang === "gu" ? "અમારા વિશે" : "About")}
+              {pageLink("/contact-us", lang === "gu" ? "સંપર્ક" : "Contact")}
+            </nav>
+
+            <div className="flex shrink-0 items-center gap-1.5 xl:gap-2">
+              <button
+                type="button"
+                lang={lang === "gu" ? "en" : "gu"}
+                onClick={() => handleLangChange(lang === "gu" ? "en" : "gu")}
+                aria-label={lang === "gu" ? "Switch to English" : "ગુજરાતીમાં બદલો"}
+                className="min-h-11 cursor-pointer rounded-lg px-2.5 text-[15px] font-semibold text-foreground outline-none hover:text-[#00685d] focus-visible:ring-3 focus-visible:ring-[#00685d] dark:hover:text-[#6ed8c8] dark:focus-visible:ring-[#fdc72d]"
               >
-                <MessageSquare className="h-4 w-4 mr-1.5 text-amber-300 group-hover:scale-110 transition-transform" />
-                <span>{topBar?.bookConsultation || (lang === "gu" ? "પરામર્શ બુક કરો" : "Book Consultation")}</span>
-              </Link>
+                {lang === "gu" ? "English" : "ગુજરાતી"}
+              </button>
 
-              {/* Shopping Cart Bag (Desktop Only: md+) */}
-              <div className="hidden md:flex">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Link
-                      href="/myshop/cart"
-                      className="relative h-10 w-10 rounded-full bg-muted/60 dark:bg-[#0f3c36] text-foreground border border-border flex items-center justify-center shadow-2xs cursor-pointer hover:text-[#00685d] dark:hover:text-[#fdc72d] transition-all shrink-0"
-                      aria-label={lang === "gu" ? "શોપિંગ કાર્ટ" : "Shopping Cart"}
-                    >
-                      <ShoppingBag className="h-4.5 w-4.5" />
-                      {cartCount > 0 && (
-                        <span className="absolute -top-1 -right-1 size-4 bg-[#fdc72d] text-[#0e3934] text-[10px] font-black rounded-full flex items-center justify-center shrink-0 aspect-square leading-none">
-                          {cartCount}
-                        </span>
-                      )}
-                    </Link>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">
-                    <p>{lang === "gu" ? "શોપિંગ કાર્ટ" : "Shopping Cart"}</p>
-                  </TooltipContent>
-                </Tooltip>
+              <div className="hidden lg:block">
+                <ThemeToggle />
               </div>
+
+              <Link
+                href="/myshop/cart"
+                className="relative flex size-11 shrink-0 items-center justify-center rounded-lg text-foreground hover:text-[#00685d] dark:hover:text-[#6ed8c8]"
+                aria-label={
+                  lang === "gu" ? `શોપિંગ કાર્ટ, ${cartCount} વસ્તુ` : `Shopping cart, ${cartCount} ${cartCount === 1 ? "item" : "items"}`
+                }
+              >
+                <ShoppingBag className="size-5" />
+                {cartCount > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[#fdc72d] px-1 text-[11px] font-bold leading-none text-[#1b1c1a]">
+                    {cartCount}
+                  </span>
+                )}
+              </Link>
 
               {/* User Profile Action: Direct link to /login when guest; Dropdown with greeting when authenticated */}
               <div className="flex items-center shrink-0">
@@ -422,8 +403,8 @@ export function AstroHeader({
                         <div className="h-7 w-7 rounded-full bg-[#fdc72d] text-[#0e3934] font-bold text-xs flex items-center justify-center shrink-0 aspect-square leading-none shadow-xs">
                           {userInitial}
                         </div>
-                        <span className="text-xs font-bold text-foreground max-w-[120px] truncate leading-tight">
-                          Hi! {displayName}
+                        <span className="hidden max-w-[120px] truncate text-sm font-semibold leading-tight text-foreground sm:block lg:hidden xl:block">
+                          {displayName}
                         </span>
                         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground group-hover:text-foreground transition-transform duration-200" />
                       </button>
@@ -493,203 +474,23 @@ export function AstroHeader({
                 )}
               </div>
 
-              <Separator orientation="vertical" className="h-5 hidden md:block bg-border/60 mx-0.5" />
-
-              {/* Bilingual Switcher (Desktop Only: md+) */}
-              <div className="hidden md:inline-flex bg-muted/70 dark:bg-[#0f3a35] p-0.5 sm:p-1 rounded-xl border border-border/60 shadow-2xs items-center gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleLangChange("gu")}
-                  aria-label="ગુજરાતી ભાષા"
-                  className={`px-2.5 sm:px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${lang === "gu"
-                    ? "bg-[#fdc72d] text-[#0e3934] shadow-xs"
-                    : "text-[#0e3934]/75 dark:text-white/75 hover:text-foreground"
-                    }`}
+              {!pathname?.startsWith("/appointment") && (
+                <Link
+                  href="/appointment"
+                  className="hidden min-h-11 items-center whitespace-nowrap rounded-xl border border-foreground/25 bg-card px-4 text-[15px] font-semibold text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-[#00685d] lg:inline-flex dark:focus-visible:ring-[#fdc72d]"
                 >
-                  ગુજ
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleLangChange("en")}
-                  aria-label="English Language"
-                  className={`px-2.5 sm:px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${lang === "en"
-                    ? "bg-[#fdc72d] text-[#0e3934] shadow-xs"
-                    : "text-[#0e3934]/75 dark:text-white/75 hover:text-foreground"
-                    }`}
-                >
-                  EN
-                </button>
-              </div>
+                  {lang === "gu" ? "પરામર્શ બુક કરો" : "Book consultation"}
+                </Link>
+              )}
 
-              {/* Dark / Light Mode Toggle (Desktop Only: md+) */}
-              <div className="hidden md:inline-flex">
-                <ThemeToggle />
-              </div>
-
-              {/* Mobile Menu Hamburger Button (<md Only) */}
+              {/* Menu button below lg */}
               <SheetTrigger
-                className="md:hidden h-10 w-10 flex items-center justify-center rounded-xl border-2 border-[#fdc72d]/70 text-foreground hover:bg-[#fdc72d]/10 dark:hover:bg-[#fdc72d]/15 transition-colors cursor-pointer shrink-0 ml-0.5"
-                aria-label="Toggle Navigation Menu"
+                className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-muted lg:hidden"
+                aria-label={lang === "gu" ? "મેનુ" : "Menu"}
               >
                 {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </SheetTrigger>
             </div>
-          </div>
-        </div>
-
-        {/* 2ND LAYER: PRIMARY BRAND NAVIGATION IN REFINED SACRED IVORY & GOLD - DESKTOP ONLY */}
-        <div className="hidden md:block bg-[#fffdf9]/95 dark:bg-[#072420]/95 backdrop-blur-md border-t border-b border-amber-500/20 shadow-2xs relative transition-colors">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative flex items-center">
-            {/* Left Smooth Scroll Arrow Button */}
-            {canScrollLeft && (
-              <button
-                type="button"
-                onClick={() => scrollNav("left")}
-                aria-label="Scroll navigation left"
-                className="absolute left-0 z-20 h-full px-2 bg-gradient-to-r from-[#fffdf9] via-[#fffdf9]/95 to-transparent dark:from-[#072420] dark:via-[#072420]/95 flex items-center justify-center text-foreground hover:opacity-80 cursor-pointer transition-opacity"
-              >
-                <div className="p-1 rounded-full bg-foreground/5 hover:bg-foreground/10 text-foreground border border-border/40">
-                  <ChevronLeft className="h-4 w-4" />
-                </div>
-              </button>
-            )}
-
-            {/* Navigation Strip with Smooth Horizontal Scroll and Generous Right Breathing Room */}
-            <nav
-              ref={navScrollRef}
-              aria-label="Main Navigation"
-              className="flex items-center gap-3 sm:gap-4 md:gap-6 lg:gap-8 xl:gap-10 overflow-x-auto py-1.5 sm:py-2 scrollbar-none w-full scroll-smooth"
-            >
-              {navLinks.map((item) => {
-                const isActive = checkIsActive(item)
-                const subItems = getSubItems(item)
-                const loadingSubmenu = loading && item.hasSubmenu && item.id !== "more"
-                const hasSub = loadingSubmenu || (item.hasSubmenu && subItems.length > 0)
-
-                if (hasSub) {
-                  return (
-                    <DropdownMenu key={item.id}>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          data-nav-id={item.id}
-                          type="button"
-                          className={`group px-3.5 sm:px-4.5 lg:px-5 xl:px-6 py-1 sm:py-1.5 text-xs sm:text-[13px] lg:text-[13.5px] xl:text-sm whitespace-nowrap rounded-full font-bold transition-all flex items-center gap-1.5 lg:gap-2 shrink-0 cursor-pointer ${isActive
-                            ? "bg-[#00685d] text-white shadow-sm outline-none ring-1 ring-[#005048]"
-                            : "text-foreground/80 dark:text-foreground/90 hover:text-[#00685d] dark:hover:text-[#fdc72d] hover:bg-amber-500/10 dark:hover:bg-amber-400/10 data-[state=open]:bg-amber-500/10 dark:data-[state=open]:bg-amber-400/10 data-[state=open]:text-[#00685d] dark:data-[state=open]:text-[#fdc72d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00685d]"
-                            }`}
-                        >
-                          <span>{item.label}</span>
-                          <ChevronDown className="h-3.5 w-3.5 opacity-60 group-hover:opacity-100 transition-transform duration-200 ease-in-out group-aria-expanded:rotate-180 group-data-[popup-open]:rotate-180 group-data-[state=open]:rotate-180" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align={item.id === "more" ? "end" : "start"} className={`${item.id === "more" ? "w-72" : "w-64"} p-1.5 rounded-xl bg-card dark:bg-[#0d3732] shadow-xl border border-border`}>
-                        {item.id !== "more" && (
-                          <>
-                            <DropdownMenuGroup>
-                              <DropdownMenuItem
-                                asChild
-                                className={`cursor-pointer text-xs font-bold py-2 px-2.5 flex items-center justify-between rounded-lg ${
-                                  pathname?.startsWith(`/category/${item.id}`) || pathname?.startsWith(`/category/${item.id === "jyotirling" ? "jyotirlinga" : item.id}`)
-                                    ? "bg-[#00685d]/10 text-[#00685d] dark:bg-[#fdc72d]/15 dark:text-[#fdc72d]"
-                                    : "text-[#8a6800] dark:text-[#fdc72d] hover:bg-muted"
-                                }`}
-                              >
-                                <Link
-                                  href={getItemHref(item.id)}
-                                  onClick={() => {
-                                    setOptimisticNavId(item.id)
-                                  }}
-                                  className="flex items-center justify-between w-full"
-                                >
-                                  <span>{item.label} ({lang === "gu" ? "મુખ્ય પૃષ્ઠ" : "Main Overview"})</span>
-                                </Link>
-                              </DropdownMenuItem>
-                            </DropdownMenuGroup>
-                            <DropdownMenuSeparator />
-                          </>
-                        )}
-                        <DropdownMenuGroup className="max-h-[min(24rem,50vh)] overflow-y-auto">
-                          {loadingSubmenu && <NavListShimmer lang={lang} />}
-                          {subItems.map((sub, idx) => {
-                            const isSubActive = Boolean(
-                              pathname === sub.href ||
-                              decodeURIComponent(pathname) === decodeURIComponent(sub.href) ||
-                              (pathname?.startsWith("/article/") &&
-                                (pathname === sub.href || decodeURIComponent(pathname) === decodeURIComponent(sub.href)))
-                            )
-                            const labelText = typeof sub.label === "string" ? sub.label : (sub.label?.[lang] || sub.label?.gu || sub.label?.en || "")
-                            const isFirstStaticLink = item.id === "more" && sub.href === "/categories" && idx > 0
-
-                            return (
-                              <React.Fragment key={idx}>
-                                {isFirstStaticLink && <DropdownMenuSeparator className="my-1" />}
-                                <DropdownMenuItem
-                                  asChild
-                                  className={`cursor-pointer text-xs py-2 px-2.5 flex items-center justify-between rounded-lg ${
-                                    isSubActive
-                                      ? "bg-[#00685d]/10 text-[#00685d] dark:bg-[#fdc72d]/15 dark:text-[#fdc72d] font-bold"
-                                      : "font-medium text-foreground hover:bg-muted"
-                                  }`}
-                                >
-                                  <Link
-                                    href={sub.href}
-                                    onClick={() => {
-                                      setOptimisticNavId(item.id)
-                                    }}
-                                    className="flex items-center justify-between w-full"
-                                  >
-                                    <span className="truncate pr-2">{labelText}</span>
-                                    {isSubActive && <span className="h-1.5 w-1.5 rounded-full bg-[#00685d] dark:bg-[#fdc72d] shrink-0" />}
-                                  </Link>
-                                </DropdownMenuItem>
-                              </React.Fragment>
-                            )
-                          })}
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )
-                }
-
-                // Single route: direct navigation with Next.js Link tag
-                return (
-                  <Link
-                    key={item.id}
-                    data-nav-id={item.id}
-                    href={getItemHref(item.id)}
-                    onClick={() => {
-                      setOptimisticNavId(item.id)
-                      if (onSelectCategory) onSelectCategory(item.id)
-                    }}
-                    className={`px-3.5 sm:px-4.5 lg:px-5 xl:px-6 py-1 sm:py-1.5 text-xs sm:text-[13px] lg:text-[13.5px] xl:text-sm whitespace-nowrap rounded-full font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${isActive
-                      ? "bg-[#00685d] text-white shadow-sm outline-none ring-1 ring-[#005048]"
-                      : "text-foreground/80 dark:text-foreground/90 hover:text-[#00685d] dark:hover:text-[#fdc72d] hover:bg-amber-500/10 dark:hover:bg-amber-400/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00685d]"
-                      }`}
-                  >
-                    <span>{item.label}</span>
-                    {item.id === "cart" && cartCount > 0 && (
-                      <Badge variant="destructive" className="h-4 px-1.5 text-xs ml-1 bg-[#bb171f] text-white">
-                        {cartCount}
-                      </Badge>
-                    )}
-                  </Link>
-                )
-              })}
-            </nav>
-
-            {/* Right Smooth Scroll Arrow Button / Visual Cue */}
-            {canScrollRight && (
-              <button
-                type="button"
-                onClick={() => scrollNav("right")}
-                aria-label="Scroll navigation right"
-                className="absolute right-0 z-20 h-full px-2 bg-gradient-to-l from-[#fffdf9] via-[#fffdf9]/95 to-transparent dark:from-[#072420] dark:via-[#072420]/95 flex items-center justify-center text-foreground hover:opacity-80 cursor-pointer transition-opacity"
-              >
-                <div className="p-1 rounded-full bg-foreground/5 hover:bg-foreground/10 text-foreground border border-border/40">
-                  <ChevronRight className="h-4 w-4" />
-                </div>
-              </button>
-            )}
           </div>
         </div>
 

@@ -1,3 +1,4 @@
+import { OG_IMAGE } from "@/lib/config/seo"
 import CheckoutClient from "./CheckoutClient"
 
 export const instant = false
@@ -8,7 +9,9 @@ export const metadata = {
   alternates: {
     canonical: "/myshop/checkout"
   },
+  robots: { index: false, follow: true },
   openGraph: {
+    images: [OG_IMAGE],
     title: "Secure Checkout - The Astro Code",
     description: "Enter your delivery details to complete your Vedic order.",
     url: "/myshop/checkout",

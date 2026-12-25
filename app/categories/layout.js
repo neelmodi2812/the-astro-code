@@ -1,5 +1,7 @@
+import { OG_IMAGE } from "@/lib/config/seo"
+
 export const metadata = {
-  title: "વિષય સંગ્રહ & કેટેગરીઝ જ્ઞાનકોશ | The Astro Code - સંપૂર્ણ વૈદિક જ્ઞાનકોશ",
+  title: { absolute: "વિષય સંગ્રહ & કેટેગરીઝ જ્ઞાનકોશ | The Astro Code - સંપૂર્ણ વૈદિક જ્ઞાનકોશ" },
   description: "સનાતન ધર્મ, ૧૨ જ્યોતિર્લિંગ, શ્રી બહુચર માં નું રજવાડું, જ્યોતિષશાસ્ત્ર, અંકશાસ્ત્ર, પવિત્ર વ્રત કથાઓ અને વાસ્તુશાસ્ત્રનો અધિકૃત ગુજરાતી સંગ્રહ. ડૉ. વિશાલ મોદી દ્વારા સંચાલિત.",
   keywords: [
     "The Astro Code Categories",
@@ -17,6 +19,7 @@ export const metadata = {
     canonical: "/categories"
   },
   openGraph: {
+    images: [OG_IMAGE],
     title: "The Astro Code - Complete Vedic Categories & Knowledge Directory",
     description: "Authoritative collection of Sanatan Dharma, 12 Jyotirlingas, Shri Bahuchar Maa, Vedic Astrology, Numerology, Sacred Vrat Kathas, and Vastu Shastra.",
     url: "/categories",

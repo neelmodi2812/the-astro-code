@@ -136,7 +136,7 @@ export function SpiritualStoreShowcase({
                   <Link href={`/myshop/product/${item.id}`} tabIndex={-1} aria-hidden="true" className="relative block w-full h-full">
                     <SafeImage
                       src={item.image}
-                      fallbackSrc="https://dummyjson.com/image/200x100"
+                      fallbackSrc="/logo.png"
                       alt=""
                       fill
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 25vw, 300px"

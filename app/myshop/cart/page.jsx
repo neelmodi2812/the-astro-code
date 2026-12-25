@@ -1,3 +1,4 @@
+import { OG_IMAGE } from "@/lib/config/seo"
 import CartClient from "./CartClient"
 
 /**
@@ -14,7 +15,9 @@ export const metadata = {
   alternates: {
     canonical: "/myshop/cart"
   },
+  robots: { index: false, follow: true },
   openGraph: {
+    images: [OG_IMAGE],
     title: "Shopping Cart - The Astro Code",
     description: "Review and complete your order of authentic Vedic items.",
     url: "/myshop/cart",

@@ -30,6 +30,12 @@ function withCurrentYear(text, isEn, dynamicYear) {
   return text.replace(/2025|૨૦૨૫|2026|૨૦૨૬/, isEn ? year : gu)
 }
 
+/** The Gujarati page shows Gujarati digits, which a phone cannot dial. */
+const toDialable = (phone) =>
+  String(phone)
+    .replace(/[૦-૯]/g, (d) => "૦૧૨૩૪૫૬૭૮૯".indexOf(d))
+    .replace(/[^\d+]/g, "")
+
 const emptySubscribe = () => () => {}
 
 export function AstroFooter({ config: propConfig, footer: propFooter, lang: propLang }) {
@@ -58,7 +64,7 @@ export function AstroFooter({ config: propConfig, footer: propFooter, lang: prop
       location: isEn
         ? "Bodakdev, S.G. Highway, Ahmedabad, Gujarat - 380054"
         : "બોડકદેવ, એસ. જી. હાઇવે, અમદાવાદ, ગુજરાત - ૩૮૦૦૫૪",
-      phone: isEn ? "+91 79 4000 1122" : "+૯૧ ૭૯ ૪૦૦૦ ૧૧૨૨",
+      phone: SITE_CONTACT.phoneDisplay[isEn ? "en" : "gu"],
       ...(isEn && config?.founder ? { ...config.founder } : (!isEn && config?.founder ? { ...config.founder } : {}))
     }
   }
@@ -188,31 +194,31 @@ export function AstroFooter({ config: propConfig, footer: propFooter, lang: prop
               {footer.dharmikTitle || (isEn ? "Spiritual & Darshan" : "ધાર્મિક & દર્શન")}
             </div>
             <Link
-              href="/categories?category=bahuchar-maa"
+              href="/category/bahuchar-maa-nu-rajwadu"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
             >
               {isEn ? "Shri Bahuchar Maa Rajwadu & History" : "શ્રી બહુચર માં નું રજવાડું & ઇતિહાસ"}
             </Link>
             <Link
-              href="/categories?category=jyotirling"
+              href="/category/jyotirling"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
             >
               {isEn ? "12 Holy Jyotirlinga Darshan Guide" : "૧૨ પવિત્ર જ્યોતિર્લિંગ દર્શન માર્ગદર્શિકા"}
             </Link>
             <Link
-              href="/categories?category=dharmik"
+              href="/category/dharmik"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
             >
-              {isEn ? "Shaktipeeth & Pilgrimage Glory" : "શક્તિપીઠ અને યાત્રાધામ માહાત્મ્ય"}
+              {isEn ? "Religious Articles" : "ધાર્મિક લેખો"}
             </Link>
             <Link
-              href="/categories?category=navdurga"
+              href="/category/navdurga"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
             >
-              {isEn ? "Daily Stotras, Mantras & Aarti" : "નિત્ય સ્તોત્ર, મંત્ર અને આરતી સંગ્રહ"}
+              {isEn ? "Nine Forms of Navdurga" : "નવદુર્ગાના નવ સ્વરૂપો"}
             </Link>
             <Link
-              href="/categories?category=preranatmak"
+              href="/category/preranatmak"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
             >
               {isEn ? "Inspirational Spiritual Stories & Preaching" : "પ્રેરણાદાયી ધાર્મિક કથાઓ & ઉપદેશ"}
@@ -221,7 +227,7 @@ export function AstroFooter({ config: propConfig, footer: propFooter, lang: prop
               href="/myshop"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1 font-medium"
             >
-              {isEn ? "Puja Samagri & Gemstone Store (MyShop)" : "પૂજા સામગ્રી & રત્ન સ્ટોર (MyShop)"}
+              {isEn ? "Puja Samagri & Gemstone Store" : "પૂજા સામગ્રી & રત્ન સ્ટોર"}
             </Link>
           </div>
 
@@ -237,7 +243,7 @@ export function AstroFooter({ config: propConfig, footer: propFooter, lang: prop
               {isEn ? "Daily Panchang & Choghadiya Schedule" : "દૈનિક પંચાંગ & ચોઘડિયું સમયપત્રક"}
             </Link>
             <Link
-              href="/categories?category=jyotishshastra"
+              href="/category/jyotishshastra"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
             >
               {isEn ? "Kundali Analysis & Planetary Doshas" : "કુંડળી વિશ્લેષણ અને ગ્રહદોષ નિવારણ"}
@@ -252,13 +258,7 @@ export function AstroFooter({ config: propConfig, footer: propFooter, lang: prop
               href="/appointment"
               className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
             >
-              {isEn ? "Personal Consultation (Book Slot)" : "વ્યક્તિગત પરામર્શ (Book Consultation)"}
-            </Link>
-            <Link
-              href="/categories?category=vastu"
-              className="text-sm text-foreground/75 hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors py-1"
-            >
-              {isEn ? "Vastu Shastra Remedies & Consultation" : "વાસ્તુ શાસ્ત્ર માર્ગદર્શન & ઉપાય"}
+              {isEn ? "Personal Consultation" : "વ્યક્તિગત પરામર્શ"}
             </Link>
             <Link
               href="/about-us#dr-vishal-modi"
@@ -283,7 +283,9 @@ export function AstroFooter({ config: propConfig, footer: propFooter, lang: prop
               <Phone className="h-4 w-4 text-[#8a6800] dark:text-[#fdc72d] shrink-0" />
               <span>
                 <strong className="text-foreground mr-1">{footer.phoneLabel || (isEn ? "Phone:" : "ફોન:")}</strong>
-                {safeConfig.founder.phone}
+                <a href={`tel:${toDialable(safeConfig.founder.phone)}`} className="hover:underline">
+                  {safeConfig.founder.phone}
+                </a>
               </span>
             </div>
 

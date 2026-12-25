@@ -2,6 +2,7 @@ import * as React from "react"
 import { cacheLife, cacheTag } from "next/cache"
 import HomeClient from "./(home)"
 import { contentService } from "@/lib/api/services/content"
+import { fetchWithRetry } from "@/lib/api/server/retry"
 
 export const metadata = {
   alternates: {
@@ -14,17 +15,17 @@ async function getCachedHomeFeed() {
   cacheLife("minutes")
   cacheTag("home", "home-feed")
   try {
-    const res = await contentService.home.feed("gu", { token: null })
-    return res?.data ?? null
+    const res = await fetchWithRetry((signal) => contentService.home.feed("gu", { token: null, signal }))
+    return { feed: res?.data ?? null, fetchedAt: Date.now() }
   } catch (err) {
     if (
       typeof err?.message === "string" &&
       (err.message.includes("prerender") || err.message.includes("fetch() rejects"))
     ) {
-      return null
+      return { feed: null, fetchedAt: 0 }
     }
     console.warn("Home feed prefetch unavailable:", err?.message || err)
-    return null
+    return { feed: null, fetchedAt: 0 }
   }
 }
 
@@ -32,9 +33,9 @@ async function getCachedHomeFeed() {
  * The Astro Code - Home Landing Page (Server Component)
  */
 export default async function HomePage() {
-  const initialFeed = await getCachedHomeFeed()
+  const { feed, fetchedAt } = await getCachedHomeFeed()
 
   return (
-    <HomeClient initialFeed={initialFeed} />
+    <HomeClient initialFeed={feed} initialFetchedAt={fetchedAt} />
   )
 }

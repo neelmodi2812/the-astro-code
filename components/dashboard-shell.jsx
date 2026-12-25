@@ -2,159 +2,96 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
-import {
-  LayoutDashboard,
-  BookOpen,
-  Package,
-  Video,
-  Settings,
-  Heart,
-  MapPin
-} from "lucide-react"
-
+import { usePathname } from "next/navigation"
 import { AstroHeader } from "@/components/astro-header"
 import { AstroFooter } from "@/components/astro-footer"
 import { useLanguage } from "@/components/language-provider"
 import { useHomeData } from "@/lib/api/hooks/use-home-data"
-import { useDashboardContext } from "@/components/dashboard-gate"
-import { DashboardSidebar } from "@/components/dashboard-sidebar"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator
-} from "@/components/ui/breadcrumb"
+import { ACCOUNT_NAV, DashboardSidebar, isNavActive } from "@/components/dashboard-sidebar"
 
-export function DashboardShell({ children, pageTitle, breadcrumbKey = "dashboard" }) {
-  const router = useRouter()
+const PROFILE_LINKS = [
+  { href: "/dashboard/settings", label: { gu: "પ્રોફાઇલ", en: "Profile" } },
+  { href: "/dashboard/addresses", label: { gu: "સરનામાં", en: "Addresses" } },
+  { href: "/dashboard/wishlist", label: { gu: "વિશલિસ્ટ", en: "Wishlist" }, phoneOnly: true },
+]
+
+export function DashboardShell({ children }) {
   const pathname = usePathname()
   const { lang, setLang } = useLanguage()
   const siteData = useHomeData(lang)
-  const data = useDashboardContext()
-
-  const mobileTabs = [
-    { id: "overview", label: { gu: "ડેશબોર્ડ", en: "Dashboard" }, href: "/dashboard", exact: true, icon: LayoutDashboard },
-    { id: "kundli", label: { gu: "કુંડળી વોલ્ટ", en: "Kundli" }, href: "/dashboard/kundli", icon: BookOpen },
-    { id: "orders", label: { gu: "ઓર્ડર્સ", en: "Orders" }, href: "/dashboard/orders", icon: Package },
-    { id: "consultations", label: { gu: "પરામર્શ", en: "Consult" }, href: "/dashboard/consultations", icon: Video },
-    { id: "wishlist", label: { gu: "વિશલિસ્ટ", en: "Wishlist" }, href: "/dashboard/wishlist", icon: Heart },
-    { id: "addresses", label: { gu: "સરનામાં", en: "Addresses" }, href: "/dashboard/addresses", icon: MapPin },
-    { id: "settings", label: { gu: "સેટિંગ્સ", en: "Settings" }, href: "/dashboard/settings", icon: Settings },
-  ]
-
-  const checkIsActive = (tab) => {
-    if (tab.exact) return pathname === tab.href
-    return pathname.startsWith(tab.href)
-  }
+  const showProfileLinks = PROFILE_LINKS.some((link) => !link.phoneOnly && pathname.startsWith(link.href))
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#faf8f5] dark:bg-[#1e201b] text-foreground font-sans selection:bg-[#fdc72d]/30">
+    <div className="min-h-screen flex flex-col bg-[#faf8f5] dark:bg-[#1e201b] text-foreground selection:bg-[#fdc72d]/30">
       
-      {/* 1. Global Astro Header */}
       <AstroHeader
         navLinks={siteData.navLinks}
         config={siteData.config}
         topBar={siteData.topBar}
         activeCategory="login"
-        onSelectCategory={(id) => {
-          if (id === "home") router.push("/")
-          else if (id === "about-us") router.push("/about-us")
-          else if (id === "dainik-panchang") router.push("/dainik-panchang")
-          else if (id === "categories") router.push("/categories")
-          else if (id === "contact-us") router.push("/contact-us")
-          else if (id === "shop" || id === "cart" || id === "myshop") router.push("/myshop")
-        }}
         lang={lang}
         onToggleLang={(newLang) => setLang(newLang)}
       />
 
-      {/* 2. Top Context Breadcrumb Strip */}
-      <div className="w-full bg-muted/40 dark:bg-[#181915] py-2 px-4 sm:px-6 lg:px-8 border-b border-border/50">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-2.5 text-xs">
-          <Breadcrumb>
-            <BreadcrumbList className="text-xs">
-              <BreadcrumbItem>
-                <BreadcrumbLink href="/" className="hover:text-[#8a6800] dark:text-[#fdc72d] transition-colors">
-                  {data.breadcrumb.home[lang] || data.breadcrumb.home.gu}
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbLink href="/dashboard" className="hover:text-[#8a6800] dark:text-[#fdc72d] transition-colors">
-                  {data.breadcrumb.account[lang] || data.breadcrumb.account.gu}
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              {breadcrumbKey !== "dashboard" && (
-                <>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem>
-                    <BreadcrumbLink href="/dashboard" className="hover:text-[#8a6800] dark:text-[#fdc72d] transition-colors">
-                      {data.breadcrumb.dashboard[lang] || data.breadcrumb.dashboard.gu}
-                    </BreadcrumbLink>
-                  </BreadcrumbItem>
-                </>
-              )}
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage className="font-bold text-[#8a6800] dark:text-[#fdc72d]">
-                  {data.breadcrumb[breadcrumbKey] ? data.breadcrumb[breadcrumbKey][lang] || data.breadcrumb[breadcrumbKey].gu : pageTitle}
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-
-        </div>
-      </div>
-
-      {/* 3. Mobile Horizontal Sticky Tab Bar (< lg) */}
-      <div className="lg:hidden w-full bg-card dark:bg-[#1c1d1a] border-b border-border/60 px-4 py-2 overflow-x-auto scrollbar-none">
-        <div className="flex items-center gap-2 min-w-max">
-          {mobileTabs.map((tab) => {
-            const isActive = checkIsActive(tab)
-            const Icon = tab.icon
-            return (
-              <Link
-                key={tab.id}
-                href={tab.href}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-                  isActive
-                    ? "bg-[#fdc72d] text-[#0e3934] shadow-xs"
-                    : "bg-muted/40 dark:bg-[#1e201b] text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label[lang] || tab.label.gu}</span>
-              </Link>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* 4. Main 2-Column Responsive Dashboard Shell */}
-      <main className="flex-1 w-full bg-background pt-5 pb-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            
-            {/* LEFT COLUMN: Persistent Sidebar (hidden on mobile, rendered via DashboardSidebar on lg+) */}
-            <div className="hidden lg:block lg:col-span-4 xl:col-span-3">
-              <DashboardSidebar />
-            </div>
-
-            {/* RIGHT COLUMN: Dedicated Main Page Content */}
-            <div className="lg:col-span-8 xl:col-span-9 w-full">
-              {children}
-            </div>
-
+      <main className="w-full flex-1 bg-background pb-14 pt-6 lg:pt-9">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-start gap-8 px-4 sm:px-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-10 lg:px-8">
+          <div className="hidden lg:block">
+            <DashboardSidebar />
+          </div>
+          <div className="min-w-0">
+            {showProfileLinks && (
+              <nav aria-label={lang === "en" ? "Profile sections" : "પ્રોફાઇલ વિભાગો"} className="mb-6 flex flex-wrap gap-2">
+                {PROFILE_LINKS.map((link) => {
+                  const active = pathname.startsWith(link.href)
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      aria-current={active ? "page" : undefined}
+                      className={`inline-flex min-h-11 items-center rounded-xl px-4 text-[15px] ${link.phoneOnly ? "lg:hidden" : ""} ${
+                        active
+                          ? "bg-[#e3f0ed] font-bold text-[#00544b] dark:bg-[#12453e] dark:text-white"
+                          : "border border-border bg-card font-medium text-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {link.label[lang] || link.label.gu}
+                    </Link>
+                  )
+                })}
+              </nav>
+            )}
+            {children}
           </div>
         </div>
       </main>
 
-      {/* 5. Global Astro Footer */}
-      <AstroFooter />
+      {/* Bottom padding keeps the footer clear of the phone tab bar */}
+      <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+        <AstroFooter />
+      </div>
 
+      <nav
+        aria-label={lang === "en" ? "My account" : "મારું એકાઉન્ટ"}
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+      >
+        {ACCOUNT_NAV.filter((item) => item.short).map((item) => {
+          const active = isNavActive(item, pathname)
+          const Icon = item.icon
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-xs ${
+                active ? "font-bold text-[#00685d] dark:text-[#6ed8c8]" : "font-medium text-foreground/80"
+              }`}
+            >
+              <Icon className="size-5" />
+              <span>{item.short[lang] || item.short.gu}</span>
+            </Link>
+          )
+        })}
+      </nav>
     </div>
   )
 }

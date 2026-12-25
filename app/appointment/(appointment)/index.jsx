@@ -4,48 +4,14 @@ import { Skeleton } from "@/components/ui/skeleton"
 import * as React from "react"
 import Link from "next/link"
 import Image from "next/image"
-import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import {
-  Calendar as CalendarIcon,
-  Clock,
-  Phone,
-  Building,
-  Sparkles,
-  ShieldCheck,
-  Award,
-  CheckCircle2,
-  ChevronRight,
-  AlertCircle,
-  User,
-  Mail,
-  FileText,
-  Lock,
-  ArrowRight,
-  ArrowLeft,
-  Heart,
-  Briefcase,
-  Users,
-  Activity,
-  Coins,
-  Scroll,
-  Home,
-  MessageCircle,
-  Loader2,
-  CalendarCheck,
-  ChevronDown,
-  ExternalLink,
-  CreditCard,
-  Wallet,
-  Landmark,
-  Check,
-  RotateCcw,
-} from "lucide-react"
+import { Calendar as CalendarIcon, Check, ChevronDown, ExternalLink, Loader2, MessageCircle, RotateCcw } from "lucide-react"
 
 import { useLanguage } from "@/components/language-provider"
 import { useHomeData } from "@/lib/api/hooks/use-home-data"
-import { useAuth } from "@/lib/api/hooks/use-auth"
-import { userStore } from "@/lib/api/token-store"
+import { tokenStore, userStore } from "@/lib/api/token-store"
+import { userService } from "@/lib/api/services/user"
+import { SITE_CONTACT } from "@/lib/config/contact"
 import { astrologyService } from "@/lib/api/services/astrology"
 import { APPOINTMENT_DATA } from "@/lib/data/appointment-data"
 import { AstroHeader } from "@/components/astro-header"
@@ -55,26 +21,14 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
+import { formatMoney, useConsultationConfig } from "@/lib/api/hooks/use-consultation-config"
+import { FIELD, OUTLINE_CTA, PANEL, PRIMARY_CTA, TEXT_LINK } from "@/lib/config/ui"
+import { formatDigits } from "@/lib/utils"
 
-const TOPIC_ICONS = {
-  Briefcase,
-  Heart,
-  Users,
-  Activity,
-  Coins,
-  Scroll,
-  Home,
-}
+// Checkout closes after 10 minutes; the server holds an unpaid slot for 15.
+const CHECKOUT_WINDOW_MS = 10 * 60 * 1000
+const REUSE_BOOKING_MS = 9 * 60 * 1000
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -93,7 +47,11 @@ function loadRazorpayScript() {
     script.src = "https://checkout.razorpay.com/v1/checkout.js"
     script.async = true
     script.onload = () => resolve(true)
-    script.onerror = () => resolve(false)
+    script.onerror = () => {
+      // Drop the failed tag so the next attempt loads it again
+      script.remove()
+      resolve(false)
+    }
     document.body.appendChild(script)
   })
 }
@@ -131,36 +89,80 @@ function generateGoogleCalendarUrl({ title, description, location, startDate, st
   }
 }
 
+const FIRST_DATES = 8
+
+const choice = (selected) =>
+  `cursor-pointer rounded-xl border-2 text-foreground outline-none transition-colors focus-visible:ring-3 focus-visible:ring-[#00685d]/50 dark:focus-visible:ring-[#fdc72d]/60 ${
+    selected
+      ? "border-[#00685d] bg-[#e3f0ed] dark:border-[#6ed8c8] dark:bg-[#12453e]"
+      : "border-border bg-card hover:border-foreground/40"
+  }`
+
+const formatDay = (iso, lang) => {
+  if (!iso) return "—"
+  const [y, m, d] = iso.split("-").map(Number)
+  const text = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === "en" ? "en-IN" : "gu-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  })
+  return formatDigits(text, lang)
+}
+
+// The API sends day and month names in English only
+const shortDatePart = (iso, part, lang) => {
+  const [y, m, d] = iso.split("-").map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(lang === "en" ? "en-IN" : "gu-IN", {
+    [part]: "short",
+    timeZone: "UTC",
+  })
+}
+
+function FormField({ id, label, children }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Label htmlFor={id} className="text-sm font-semibold">
+        {label}
+      </Label>
+      {children}
+    </div>
+  )
+}
+
+function SummaryRow({ label, value }) {
+  return (
+    <div>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-base font-semibold">{value}</dd>
+    </div>
+  )
+}
+
 export default function AppointmentClient() {
-  const router = useRouter()
   const { lang, setLang } = useLanguage()
   const isEn = lang === "en"
   const siteData = useHomeData(lang)
-  const { user, isLoggedIn } = useAuth()
 
   const t = APPOINTMENT_DATA[lang] || APPOINTMENT_DATA.gu
 
-  // State: 7 Steps
-  // Step 1: Topic
-  const [selectedTopic, setSelectedTopic] = React.useState("kundli")
+  // Only kundli readings are offered, so there is no topic step
+  const selectedTopic = "kundli"
 
-  // Step 2: Duration (30 or 60 min)
   const [selectedDuration, setSelectedDuration] = React.useState(30)
 
   // Mode is fixed: phone call only
   const selectedMode = "call" // phone consultation only
 
-  // Step 4: Available Dates (Split by Mode)
   const [availableDatesList, setAvailableDatesList] = React.useState([])
   const [selectedDate, setSelectedDate] = React.useState("")
+  const [showAllDates, setShowAllDates] = React.useState(false)
   const [loadingDates, setLoadingDates] = React.useState(false)
 
-  // Step 5: Time Slot
   const [availableSlotsList, setAvailableSlotsList] = React.useState([])
   const [selectedSlot, setSelectedSlot] = React.useState("")
   const [loadingSlots, setLoadingSlots] = React.useState(false)
 
-  // Step 6: Personal Details Form
   const [formData, setFormData] = React.useState(() => {
     const u = typeof window !== "undefined" ? userStore.get() : null
     return {
@@ -169,7 +171,8 @@ export default function AppointmentClient() {
       email: u?.email || "",
       gender: "male",
       dob: u?.birth_date || "",
-      tob: u?.birth_time || "",
+      // The time input only shows HH:MM, so anything else would be submitted unseen
+      tob: /^\d{2}:\d{2}/.exec(u?.birth_time || "")?.[0] || "",
       tobUnknown: false,
       pob: u?.place_of_birth || "",
       notes: "",
@@ -177,47 +180,50 @@ export default function AppointmentClient() {
     }
   })
 
-  // Dynamic Config & Razorpay key
-  const [configData, setConfigData] = React.useState(null)
-  const [isSubmitting, setIsSubmitting] = React.useState(false)
-  const [bookingConfirmed, setBookingConfirmed] = React.useState(null)
-  const [openFaq, setOpenFaq] = React.useState(null)
+  // Name on the saved kundli this booking was started from
+  const [filledFrom, setFilledFrom] = React.useState("")
 
-  // Visitor country (edge-detected). Pricing is decided by the backend from this; no manual switch.
-  const [country, setCountry] = React.useState(null)
+  // The kundli page links here with only the kundli's id; its details come from the account.
   React.useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("kundli")
+    if (!id || !tokenStore.get()) return
     let isMounted = true
-    fetch("/api/region", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data) => isMounted && setCountry((data?.country || "").toUpperCase()))
-      .catch(() => isMounted && setCountry(""))
-    return () => {
-      isMounted = false
-    }
-  }, [])
-
-  // Fetch initial config from backend (waits for country so the right price shows first)
-  React.useEffect(() => {
-    if (country === null) return
-    let isMounted = true
-    astrologyService
-      .consultationConfig(lang, country)
-      .then((res) => {
-        if (!isMounted) return
-        const data = res?.data || res
-        if (data && typeof data === "object") {
-          setConfigData(data)
-        }
+    userService.kundlis
+      .list()
+      .then(({ data }) => {
+        const kundli = data.find((k) => String(k.id) === id)
+        if (!isMounted || !kundli) return
+        setFormData((prev) => ({
+          ...prev,
+          fullName: kundli.name || prev.fullName,
+          gender: kundli.gender || prev.gender,
+          dob: (kundli.birth_date || "").slice(0, 10),
+          tob: /^\d{2}:\d{2}/.exec(kundli.birth_time || "")?.[0] || "",
+          tobUnknown: false,
+          pob: kundli.birth_place || "",
+        }))
+        setFilledFrom(kundli.name)
       })
       .catch(() => {
-        // Fallback gracefully to appointment-data.js
+        if (isMounted) toast.error(lang === "en" ? "Could not load the saved kundli. Fill in the birth details below." : "સાચવેલી કુંડળી લોડ થઈ નથી. નીચે જન્મ વિગતો ભરો.")
       })
     return () => {
       isMounted = false
     }
-  }, [lang, country])
+    // Only once: a language change must not undo what the visitor has typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
-  // Step 4: Fetch Available Dates whenever selectedMode changes
+  // Prices and WhatsApp number from the backend, for the visitor's country
+  const { country, configData, durations, ready: pricesReady } = useConsultationConfig(lang)
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
+  const [bookingConfirmed, setBookingConfirmed] = React.useState(null)
+  // Booking created but not paid yet, so pressing Pay again reopens the same Razorpay order.
+  const pendingBookingRef = React.useRef(null)
+  // null | { type: "unpaid", bookingNumber } | { type: "unverified", bookingNumber, proof, confirmedState }
+  const [paymentIssue, setPaymentIssue] = React.useState(null)
+
+  // Fetch Available Dates whenever selectedMode changes
   React.useEffect(() => {
     let isMounted = true
     setLoadingDates(true)
@@ -247,9 +253,9 @@ export default function AppointmentClient() {
     return () => {
       isMounted = false
     }
-  }, [selectedMode, isEn])
+  }, [selectedMode, lang])
 
-  // Step 5: Fetch Available Slots whenever date, duration or mode changes
+  // Fetch Available Slots whenever date, duration or mode changes
   React.useEffect(() => {
     if (!selectedDate) return
     let isMounted = true
@@ -283,23 +289,7 @@ export default function AppointmentClient() {
     }
   }, [selectedDate, selectedDuration, selectedMode, lang])
 
-  // Helper to compute prices
-  // Static copy, with price/currency overridden by the backend (INR in India, USD elsewhere).
-  const durations = React.useMemo(() => {
-    const live = configData?.durations
-    return t.durations.map((d) => {
-      const match = Array.isArray(live) ? live.find((x) => Number(x.minutes) === d.minutes) : null
-      return match
-        ? {
-            ...d,
-            price: Number(match.price),
-            originalPrice: Number(match.original_price ?? d.originalPrice),
-            currency: match.currency || "INR",
-          }
-        : { ...d, currency: "INR" }
-    })
-  }, [configData, t.durations])
-  const money = (amount, currency = "INR") => `${currency === "USD" ? "$" : "₹"}${amount}`
+  const money = (amount, currency = "INR") => formatMoney(amount, currency, lang)
 
   const activeDurationObj = React.useMemo(() => {
     return durations.find((d) => d.minutes === selectedDuration) || durations[0]
@@ -313,7 +303,34 @@ export default function AppointmentClient() {
     return t.modes.find((m) => m.id === selectedMode) || t.modes[0]
   }, [selectedMode, t.modes])
 
-  // Form Submission & Payment Processing (Step 7)
+  const total = money(activeDurationObj.price, activeDurationObj.currency)
+  const setField = (key) => (e) => setFormData((prev) => ({ ...prev, [key]: e.target.value }))
+
+  const completeBooking = (confirmedState, message) => {
+    pendingBookingRef.current = null
+    setPaymentIssue(null)
+    setBookingConfirmed(confirmedState)
+    toast.success(message)
+    window.scrollTo({ top: 0, behavior: "smooth" })
+  }
+
+  // The booking is confirmed only after the server has verified the payment.
+  const confirmPayment = async (proof, confirmedState) => {
+    setIsSubmitting(true)
+    try {
+      await astrologyService.verifyPayment(proof, lang)
+      completeBooking(
+        confirmedState,
+        isEn ? "Payment received! Booking confirmed." : "ચુકવણી સફળ રહી! અપોઇન્ટમેન્ટ કન્ફર્મ થઈ ગઈ છે."
+      )
+    } catch {
+      setPaymentIssue({ type: "unverified", bookingNumber: proof.booking_number, proof, confirmedState })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // Form Submission & Payment Processing
   const handleProceedToPayment = async (e) => {
     if (e && e.preventDefault) e.preventDefault()
 
@@ -362,108 +379,123 @@ export default function AppointmentClient() {
         .join(" | "),
     }
 
+    const payloadKey = JSON.stringify(payload)
+    const previous = pendingBookingRef.current
+
     try {
-      const response = await astrologyService.bookConsultation(payload, lang)
-      const resData = response?.data || response
+      let booking = previous
+      if (!booking || booking.key !== payloadKey || Date.now() - booking.createdAt > REUSE_BOOKING_MS) {
+        const response = await astrologyService.bookConsultation(payload, lang)
+        const resData = response?.data || response
+        if (!resData?.booking_number) throw new Error()
 
-      const bookingNumber =
-        resData?.booking_number ||
-        `TAC-APT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.random()
-          .toString(36)
-          .substring(2, 6)
-          .toUpperCase()}`
-
-      const confirmedState = {
-        bookingNumber,
-        name: formData.fullName.trim(),
-        phone: formData.phone.trim(),
-        email: formData.email.trim(),
-        topic: activeTopicObj.name,
-        topicEn: activeTopicObj.nameEn,
-        duration: activeDurationObj.title,
-        durationMinutes: selectedDuration,
-        mode: activeModeObj.title,
-        modeId: selectedMode,
-        date: selectedDate,
-        slot: selectedSlot,
-        amount: activeDurationObj.price,
-        currency: activeDurationObj.currency,
-        address: activeModeObj.address,
-      }
-
-      // Check if Razorpay order is returned and configured
-      const rpData = resData?.razorpay
-      if (rpData && rpData.order_id && rpData.key_id) {
-        const scriptLoaded = await loadRazorpayScript()
-        if (scriptLoaded && window.Razorpay) {
-          const options = {
-            key: rpData.key_id,
-            amount: rpData.amount,
-            currency: rpData.currency || "INR",
-            name: "The Astro Code",
-            description: `${activeDurationObj.title} with Dr. Vishal Modi`,
-            order_id: rpData.order_id,
-            handler: async function (rpResponse) {
-              try {
-                await astrologyService.verifyPayment(
-                  {
-                    booking_number: bookingNumber,
-                    razorpay_order_id: rpResponse.razorpay_order_id,
-                    razorpay_payment_id: rpResponse.razorpay_payment_id,
-                    razorpay_signature: rpResponse.razorpay_signature,
-                  },
-                  lang
-                )
-                setBookingConfirmed(confirmedState)
-                toast.success(
-                  isEn ? "Payment received! Booking confirmed." : "ચુકવણી સફળ રહી! અપોઇન્ટમેન્ટ કન્ફર્મ થઈ ગઈ છે."
-                )
-                window.scrollTo({ top: 0, behavior: "smooth" })
-              } catch (verifyErr) {
-                // Confirm anyway with pending status
-                setBookingConfirmed(confirmedState)
-                toast.success(
-                  isEn ? "Appointment booked! Our coordinator will contact you." : "અપોઇન્ટમેન્ટ બુક થઈ ગઈ છે."
-                )
-              }
-            },
-            prefill: {
-              name: formData.fullName.trim(),
-              contact: formData.phone.trim(),
-              email: formData.email.trim(),
-            },
-            theme: {
-              color: "#00685d",
-            },
-            modal: {
-              ondismiss: function () {
-                // If user dismissed modal, retain confirmed booking with pending payment
-                setBookingConfirmed(confirmedState)
-                toast.info(
-                  isEn
-                    ? "Appointment recorded. You may complete payment via UPI/WhatsApp."
-                    : "અપોઇન્ટમેન્ટ નોંધાઈ ગઈ છે. આપ WhatsApp દ્વારા ચુકવણી પૂર્ણ કરી શકો છો."
-                )
-              },
-            },
-          }
-          const rzp = new window.Razorpay(options)
-          rzp.open()
-          setIsSubmitting(false)
-          return
+        booking = {
+          key: payloadKey,
+          createdAt: Date.now(),
+          date: selectedDate,
+          slot: selectedSlot,
+          razorpay: resData.razorpay,
+          confirmedState: {
+            bookingNumber: resData.booking_number,
+            name: formData.fullName.trim(),
+            phone: formData.phone.trim(),
+            email: formData.email.trim(),
+            topic: activeTopicObj.name,
+            topicEn: activeTopicObj.nameEn,
+            duration: activeDurationObj.title,
+            durationMinutes: selectedDuration,
+            mode: activeModeObj.title,
+            modeId: selectedMode,
+            date: selectedDate,
+            slot: selectedSlot,
+            amount: activeDurationObj.price,
+            currency: activeDurationObj.currency,
+            address: activeModeObj.address,
+          },
         }
+        pendingBookingRef.current = booking
       }
 
-      // Direct booking confirmation
-      setBookingConfirmed(confirmedState)
-      toast.success(
-        isEn
-          ? "Your consultation appointment is booked! Our team will contact you shortly."
-          : "આપની પરામર્શ અપોઇન્ટમેન્ટ બુક થઈ ગઈ છે! અમારી ટીમ ટૂંક સમયમાં સંપર્ક કરશે."
-      )
-      window.scrollTo({ top: 0, behavior: "smooth" })
+      setPaymentIssue(null)
+      const { razorpay: rpData, confirmedState } = booking
+
+      // The server did not ask for an online payment
+      if (!rpData?.order_id || !rpData?.key_id) {
+        completeBooking(
+          confirmedState,
+          isEn
+            ? "Your consultation appointment is booked! Our team will contact you shortly."
+            : "આપની પરામર્શ અપોઇન્ટમેન્ટ બુક થઈ ગઈ છે! અમારી ટીમ ટૂંક સમયમાં સંપર્ક કરશે."
+        )
+        return
+      }
+
+      const scriptLoaded = await loadRazorpayScript()
+      if (!scriptLoaded || !window.Razorpay) {
+        setPaymentIssue({ type: "unpaid", bookingNumber: confirmedState.bookingNumber })
+        toast.error(
+          isEn
+            ? "Could not open the payment window. Check your internet and try again."
+            : "ચુકવણી વિન્ડો ખૂલી શકી નથી. ઇન્ટરનેટ તપાસી ફરી પ્રયાસ કરો."
+        )
+        return
+      }
+
+      let paid = false
+      const rzp = new window.Razorpay({
+        key: rpData.key_id,
+        amount: rpData.amount,
+        currency: rpData.currency || "INR",
+        name: "The Astro Code",
+        description: `${activeDurationObj.title} with Dr. Vishal Modi`,
+        order_id: rpData.order_id,
+        // Close before the server releases the unpaid slot (15 minutes)
+        timeout: Math.max(60, Math.floor((booking.createdAt + CHECKOUT_WINDOW_MS - Date.now()) / 1000)),
+        handler: (rpResponse) => {
+          paid = true
+          return confirmPayment(
+            {
+              booking_number: confirmedState.bookingNumber,
+              razorpay_order_id: rpResponse.razorpay_order_id,
+              razorpay_payment_id: rpResponse.razorpay_payment_id,
+              razorpay_signature: rpResponse.razorpay_signature,
+            },
+            confirmedState
+          )
+        },
+        prefill: {
+          name: formData.fullName.trim(),
+          contact: formData.phone.trim(),
+          email: formData.email.trim(),
+        },
+        theme: {
+          color: "#00685d",
+        },
+        modal: {
+          ondismiss: () => {
+            if (paid) return
+            setPaymentIssue({ type: "unpaid", bookingNumber: confirmedState.bookingNumber })
+            toast.error(
+              isEn
+                ? "Payment not completed. Your appointment is not confirmed yet."
+                : "ચુકવણી પૂર્ણ થઈ નથી. આપની અપોઇન્ટમેન્ટ હજુ કન્ફર્મ નથી."
+            )
+          },
+        },
+      })
+      rzp.open()
     } catch (err) {
-      toast.error(err.message || (isEn ? "Failed to schedule appointment" : "અપોઇન્ટમેન્ટ બુકિંગમાં ક્ષતિ આવી"))
+      const heldByThisVisitor =
+        err.status === 409 && previous?.date === selectedDate && previous?.slot === selectedSlot
+      if (heldByThisVisitor) {
+        toast.error(
+          isEn
+            ? "This slot is still held by your earlier attempt. Choose another slot or try again in 15 minutes."
+            : "આ સમય આપના અગાઉના પ્રયાસ માટે હજુ રોકાયેલો છે. બીજો સમય પસંદ કરો અથવા ૧૫ મિનિટ પછી પ્રયાસ કરો."
+        )
+      } else {
+        toast.error(err.message || (isEn ? "Failed to schedule appointment" : "અપોઇન્ટમેન્ટ બુકિંગમાં ક્ષતિ આવી"))
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -471,9 +503,10 @@ export default function AppointmentClient() {
 
   // WhatsApp click handler
   const handleWhatsAppContact = () => {
-    if (!bookingConfirmed || !configData?.whatsapp_number) return
-    const whatsappNum = configData.whatsapp_number
-    const cleanNum = whatsappNum.replace(/[^0-9]/g, "")
+    if (!bookingConfirmed) return
+    // Ignore the placeholder number (…000000) that ships as the admin default
+    const configured = (configData?.whatsapp_number || "").replace(/[^0-9]/g, "")
+    const cleanNum = configured && !configured.includes("000000") ? configured : SITE_CONTACT.whatsappRaw
     const msg = isEn
       ? `Jai Shree Krishna Dr. Vishal Modi. I have booked consultation ${bookingConfirmed.bookingNumber} for ${bookingConfirmed.topicEn || bookingConfirmed.topic} on ${bookingConfirmed.date} at ${bookingConfirmed.slot}. Devotee: ${bookingConfirmed.name}.`
       : `જય શ્રી કૃષ્ણ ડૉ. વિશાલ મોદી. મેં પરામર્શ અપોઇન્ટમેન્ટ બુક કરી છે (રેફરન્સ: ${bookingConfirmed.bookingNumber}), વિષય: ${bookingConfirmed.topic}, તારીખ: ${bookingConfirmed.date}, સમય: ${bookingConfirmed.slot}. યજમાન: ${bookingConfirmed.name}.`
@@ -482,8 +515,7 @@ export default function AppointmentClient() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf9f5] dark:bg-[#0c1322] text-[#0e3934] dark:text-[#e8edfc] flex flex-col selection:bg-[#fdc72d]/30 transition-colors">
-      {/* 1. Global Astro Header */}
+    <div className="flex min-h-screen flex-col bg-background text-foreground">
       <AstroHeader
         config={siteData.config}
         topBar={siteData.topBar}
@@ -493,66 +525,7 @@ export default function AppointmentClient() {
         onToggleLang={(newLang) => setLang(newLang)}
       />
 
-      {/* 2. Top Vedic Accent Strip & Breadcrumb */}
-      <section className="w-full bg-[#f4f4f0] dark:bg-[#080d17] border-b border-[#e6e3da] dark:border-white/10 px-4 sm:px-6 py-2.5 transition-colors">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2.5 text-xs">
-          <Breadcrumb>
-            <BreadcrumbList className="text-xs font-medium">
-              <BreadcrumbItem>
-                <BreadcrumbLink
-                  render={
-                    <Link
-                      href="/"
-                      className="hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors flex items-center gap-1"
-                    />
-                  }
-                >
-                  <Sparkles className="size-3.5 text-[#d9a100]" />
-                  <span>{t.accentStrip.breadcrumbHome}</span>
-                </BreadcrumbLink>
-              </BreadcrumbItem>
-              <BreadcrumbSeparator />
-              <BreadcrumbItem>
-                <BreadcrumbPage className="text-[#8a6800] dark:text-[#fdc72d] font-bold">
-                  {t.accentStrip.breadcrumbCurrent}
-                </BreadcrumbPage>
-              </BreadcrumbItem>
-            </BreadcrumbList>
-          </Breadcrumb>
-        </div>
-      </section>
-
-      {/* 3. Hero Header Section matching Flowchart style */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-[#00685d]/12 via-[#faf9f5] dark:via-[#0c1322] to-[#faf9f5] dark:to-[#0c1322] py-8 sm:py-12 px-3.5 sm:px-6 border-b border-border/40">
-        <div className="max-w-4xl mx-auto flex flex-col items-center text-center gap-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#fdc72d]/15 border border-[#fdc72d]/40 text-[#8a6800] dark:text-[#fdc72d] text-xs font-black tracking-widest uppercase shadow-2xs">
-            <Sparkles className="size-3 text-[#d9a100]" />
-            <span>{t.flowHeader.badge}</span>
-          </div>
-
-          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-foreground tracking-tight">
-            {isEn ? t.flowHeader.title : t.flowHeader.titleGu}
-          </h1>
-
-          <p className="text-xs sm:text-base text-muted-foreground max-w-xl leading-relaxed">
-            {isEn ? t.flowHeader.subtitle : t.flowHeader.subtitleGu}
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-            <Badge className="bg-[#fdc72d] text-[#0e3934] font-black text-xs px-3 py-1 rounded-full shadow-2xs">
-              <Award className="size-3.5 mr-1" data-icon="inline-start" />
-              <span>{t.hero.experienceBadge}</span>
-            </Badge>
-            <Badge className="bg-muted text-foreground border border-border/70 font-bold text-xs px-3 py-1 rounded-full">
-              <CheckCircle2 className="size-3.5 mr-1 text-[#00685d] dark:text-[#38b2a3]" data-icon="inline-start" />
-              <span>{t.hero.clientsBadge}</span>
-            </Badge>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Main Body: 6-Step Interactive Flow */}
-      <main className="max-w-7xl mx-auto px-3.5 sm:px-6 py-6 sm:py-12 flex-1 w-full">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
         {bookingConfirmed ? (
           /* =========================================================
              FINAL NODE: BOOKING CONFIRMED (Yellow Badge Screen)
@@ -645,7 +618,6 @@ export default function AppointmentClient() {
                 </a>
 
                 <Button
-                  disabled={!configData?.whatsapp_number}
                   onClick={handleWhatsAppContact}
                   className="flex-1 h-11 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm cursor-pointer"
                 >
@@ -675,654 +647,241 @@ export default function AppointmentClient() {
             </Card>
           </div>
         ) : (
-          /* =========================================================
-             6-STEP INTERACTIVE BOOKING FLOWCHART
-             ========================================================= */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-            {/* Flowchart Tree (8 cols on lg) */}
-            <div className="lg:col-span-8 flex flex-col gap-6 relative">
-              {/* Vertical connecting line backdrop for desktop */}
-              <div className="absolute left-4 sm:left-5 top-8 bottom-8 w-0.5 bg-gradient-to-b from-[#fdc72d] via-[#00685d]/40 to-[#fdc72d] hidden sm:block -z-10" />
+          <div className="flex flex-col gap-8">
+            <div>
+              <h1 className="text-[26px] font-bold leading-tight sm:text-[32px]">{isEn ? "Book a kundli reading" : "કુંડળી વિશ્લેષણ બુક કરો"}</h1>
+              <p className="mt-1.5 text-base text-muted-foreground">
+                {isEn ? "A phone call with Dr. Vishal Modi, Monday to Saturday." : "ડૉ. વિશાલ મોદી સાથે ફોન કૉલ, સોમવારથી શનિવાર."}
+              </p>
+            </div>
 
-              {/* -----------------------------------------------------------------
-                  STEP 1: SELECT CONSULTATION TOPIC
-                  ----------------------------------------------------------------- */}
-              <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
-                <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                  <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    1
-                  </div>
-                  <div className="flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 1
-                    </span>
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                      {isEn ? t.steps.step1.titleEn : t.steps.step1.title}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {isEn ? t.steps.step1.descEn : t.steps.step1.desc}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Topic cards: full-width rows when there is a single topic, grid otherwise */}
-                <div
-                  className={`grid gap-3 pt-1 ${
-                    t.topics.length > 1 ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-1"
-                  }`}
-                >
-                  {t.topics.map((tp) => {
-                    const isSelected = selectedTopic === tp.id
-                    const IconComponent = TOPIC_ICONS[tp.icon] || Scroll
-                    return (
+            <form onSubmit={handleProceedToPayment} className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-12">
+              <div className="flex min-w-0 flex-col gap-9">
+                <fieldset className="min-w-0">
+                  <legend className="mb-3.5 text-xl font-bold">{isEn ? "How long?" : "કેટલો સમય?"}</legend>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    {durations.map((dur) => (
                       <button
-                        key={tp.id}
+                        key={dur.minutes}
                         type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setSelectedTopic(tp.id)}
-                        className={`group relative w-full p-4 sm:p-5 rounded-2xl border text-left transition-all flex items-center gap-4 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#fdc72d] ${
-                          isSelected
-                            ? "bg-gradient-to-r from-[#fdc72d]/20 to-[#fdc72d]/5 border-[#fdc72d] ring-2 ring-[#fdc72d]/30 shadow-sm"
-                            : "bg-muted/40 dark:bg-[#17233d]/60 border-border/70 hover:border-[#fdc72d]/60 hover:bg-muted/70"
-                        }`}
+                        aria-pressed={selectedDuration === dur.minutes}
+                        onClick={() => setSelectedDuration(dur.minutes)}
+                        className={`${choice(selectedDuration === dur.minutes)} flex flex-col p-4 text-left`}
                       >
-                        <div
-                          className={`size-12 sm:size-14 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 ${
-                            isSelected
-                              ? "bg-[#fdc72d] text-[#0e3934] shadow-md"
-                              : "bg-muted text-muted-foreground"
-                          }`}
-                        >
-                          <IconComponent className="size-6 sm:size-7" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <span className="font-black text-sm sm:text-base block leading-snug text-foreground">
-                            {isEn ? tp.nameEn || tp.name : tp.name}
-                          </span>
-                          {(tp.desc || tp.descEn) && (
-                            <span className="text-xs text-muted-foreground mt-0.5 block leading-relaxed">
-                              {isEn ? tp.descEn || tp.desc : tp.desc}
-                            </span>
+                        <span className="text-[17px] font-bold">{isEn ? `${dur.minutes} minutes` : `${formatDigits(dur.minutes, lang)} મિનિટ`}</span>
+                        <span className="mt-1 flex-1 text-sm text-muted-foreground">{isEn ? dur.subtitleEn : dur.subtitle}</span>
+                        <span className="mt-2.5 flex items-baseline gap-2 text-lg font-bold">
+                          {pricesReady ? money(dur.price, dur.currency) : <Skeleton className="h-6 w-16" />}
+                          {pricesReady && dur.originalPrice > dur.price && (
+                            <s className="text-sm font-normal text-muted-foreground">{money(dur.originalPrice, dur.currency)}</s>
                           )}
-                        </div>
-                        <span
-                          className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-wider ${
-                            isSelected
-                              ? "bg-[#0e3934] text-[#fdc72d] dark:bg-[#fdc72d] dark:text-[#0e3934]"
-                              : "border border-border text-muted-foreground"
-                          }`}
-                        >
-                          {isSelected && <CheckCircle2 className="size-3.5" />}
-                          {isSelected ? (isEn ? "Selected" : "પસંદ કર્યું") : isEn ? "Select" : "પસંદ કરો"}
                         </span>
                       </button>
-                    )
-                  })}
-                </div>
-              </Card>
-
-              {/* -----------------------------------------------------------------
-                  STEP 2: SELECT SESSION DURATION
-                  ----------------------------------------------------------------- */}
-              <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
-                <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                  <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    2
+                    ))}
                   </div>
-                  <div className="flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 2
-                    </span>
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                      {isEn ? t.steps.step2.titleEn : t.steps.step2.title}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {isEn ? t.steps.step2.descEn : t.steps.step2.desc}
+                </fieldset>
+
+                <fieldset className="min-w-0">
+                  <legend className="mb-3.5 text-xl font-bold">{isEn ? "Which day?" : "કયો દિવસ?"}</legend>
+                  {loadingDates ? (
+                    <div role="status" aria-label={isEn ? "Loading dates…" : "તારીખો લોડ થઈ રહી છે…"} className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
+                      {[0, 1, 2, 3].map((slot) => <Skeleton key={slot} className="h-20 rounded-xl" />)}
+                    </div>
+                  ) : availableDatesList.length === 0 ? (
+                    <p className="text-[15px] text-muted-foreground">
+                      {isEn ? "No open days could be loaded. Refresh the page or contact us on WhatsApp." : "ઉપલબ્ધ દિવસો લોડ થયા નથી. પૃષ્ઠ ફરી લોડ કરો અથવા WhatsApp પર સંપર્ક કરો."}
                     </p>
-                  </div>
-                </div>
-
-                {/* 2 Duration Option Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
-                  {durations.map((dur) => {
-                    const isSelected = selectedDuration === dur.minutes
-                    return (
-                      <div
-                        key={dur.minutes}
-                        onClick={() => setSelectedDuration(dur.minutes)}
-                        className={`p-4 rounded-2xl border transition-all cursor-pointer relative flex flex-col justify-between gap-3 outline-none focus-visible:ring-2 focus-visible:ring-[#fdc72d] ${
-                          isSelected
-                            ? "bg-[#fdc72d]/10 dark:bg-[#17233d] border-[#fdc72d] ring-2 ring-[#fdc72d]/40 shadow-sm"
-                            : "bg-muted/40 dark:bg-[#17233d]/40 border-border/70 hover:border-border hover:bg-muted/60"
-                        }`}
-                      >
-                        {dur.popular && (
-                          <span className="absolute -top-2.5 right-4 bg-[#fdc72d] text-[#0e3934] text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-xs">
-                            {isEn ? "Most Popular" : "સૌથી વધુ પસંદગી"}
-                          </span>
-                        )}
-
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <div
-                              className={`size-9 rounded-xl flex items-center justify-center ${
-                                isSelected ? "bg-[#fdc72d] text-[#0e3934]" : "bg-muted text-muted-foreground"
-                              }`}
-                            >
-                              <Clock className="size-4.5" />
-                            </div>
-                            <div>
-                              <span className="font-bold text-sm text-foreground block">
-                                {isEn ? dur.titleEn : dur.title}
-                              </span>
-                              <span className="text-xs text-muted-foreground block">
-                                {isEn ? dur.subtitleEn : dur.subtitle}
-                              </span>
-                            </div>
-                          </div>
-                          {isSelected && <CheckCircle2 className="size-4.5 text-[#8a6800] dark:text-[#fdc72d]" />}
-                        </div>
-
-                        <div className="flex items-baseline justify-between pt-2 border-t border-border/40">
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-lg font-black text-foreground">{money(dur.price, dur.currency)}</span>
-                            {dur.originalPrice > dur.price && (
-                              <span className="text-xs text-muted-foreground line-through">{money(dur.originalPrice, dur.currency)}</span>
-                            )}
-                          </div>
-                          <span className="text-[11px] font-semibold text-[#8a6800] dark:text-[#fdc72d]">
-                            {dur.minutes} Mins
-                          </span>
-                        </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2">
+                        {(showAllDates ? availableDatesList : availableDatesList.slice(0, FIRST_DATES)).map((d) => (
+                          <button
+                            key={d.date}
+                            type="button"
+                            aria-pressed={selectedDate === d.date}
+                            onClick={() => setSelectedDate(d.date)}
+                            className={`${choice(selectedDate === d.date)} flex flex-col items-center px-1 py-2.5`}
+                          >
+                            <span className="text-[13px]">{shortDatePart(d.date, "weekday", lang)}</span>
+                            <span className="text-xl font-bold leading-snug">{formatDigits(d.day_number || d.date.split("-")[2], lang)}</span>
+                            <span className="text-[13px]">{shortDatePart(d.date, "month", lang)}</span>
+                          </button>
+                        ))}
                       </div>
-                    )
-                  })}
-                </div>
-              </Card>
-
-              {/* -----------------------------------------------------------------
-                  STEP 3: AVAILABLE DATES (Split by Mode)
-                  ----------------------------------------------------------------- */}
-              <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
-                <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                  <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    3
-                  </div>
-                  <div className="flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 3
-                    </span>
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                      {selectedMode === "call"
-                        ? isEn
-                          ? t.steps.step4.titleCallEn
-                          : t.steps.step4.titleCall
-                        : isEn
-                          ? t.steps.step4.titleOfficeEn
-                          : t.steps.step4.titleOffice}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {selectedMode === "call"
-                        ? isEn
-                          ? t.steps.step4.descCallEn
-                          : t.steps.step4.descCall
-                        : isEn
-                          ? t.steps.step4.descOfficeEn
-                          : t.steps.step4.descOffice}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Horizontal Date Picker */}
-                {loadingDates ? (
-                  <div role="status" aria-label={isEn ? "Loading dates…" : "લોડ થઈ રહ્યું છે…"} className="flex gap-2 overflow-hidden py-1">
-                    {[0, 1, 2, 3].map((slot) => <Skeleton key={slot} className="h-16 w-[72px] shrink-0 rounded-2xl" />)}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2 overflow-x-auto pb-2 pt-1 scrollbar-none">
-                    {availableDatesList.map((d) => {
-                      const isSelected = selectedDate === d.date
-                      return (
-                        <button
-                          key={d.date}
-                          type="button"
-                          onClick={() => setSelectedDate(d.date)}
-                          className={`flex flex-col items-center justify-center min-w-[72px] sm:min-w-[80px] py-2.5 px-2 rounded-2xl border text-center transition-all cursor-pointer shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-[#fdc72d] ${
-                            isSelected
-                              ? "bg-[#fdc72d] text-[#0e3934] border-[#e5b220] font-black shadow-sm ring-2 ring-[#fdc72d]/40 scale-105"
-                              : "bg-muted/40 dark:bg-[#17233d]/60 border-border/70 hover:border-border text-foreground hover:bg-muted"
-                          }`}
-                        >
-                          <span className="text-[10px] uppercase font-bold tracking-wider opacity-80">
-                            {d.day_name ? d.day_name.slice(0, 3) : "Day"}
-                          </span>
-                          <span className="text-base sm:text-lg font-black leading-tight my-0.5">
-                            {d.day_number || d.date.split("-")[2]}
-                          </span>
-                          <span className="text-[10px] font-semibold opacity-80">
-                            {d.month_short || "Month"}
-                          </span>
+                      {!showAllDates && availableDatesList.length > FIRST_DATES && (
+                        <button type="button" onClick={() => setShowAllDates(true)} className={`${TEXT_LINK} mt-2 min-h-11 cursor-pointer`}>
+                          {isEn ? "Show later dates" : "પછીની તારીખો બતાવો"}
                         </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </Card>
+                      )}
+                    </>
+                  )}
+                </fieldset>
 
-              {/* -----------------------------------------------------------------
-                  STEP 4: SELECT TIME SLOT
-                  ----------------------------------------------------------------- */}
-              <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
-                <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                  <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    4
-                  </div>
-                  <div className="flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 4
-                    </span>
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                      {isEn ? t.steps.step5.titleEn : t.steps.step5.title}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {isEn ? t.steps.step5.descEn : t.steps.step5.desc}
+                <fieldset className="min-w-0">
+                  <legend className="mb-3.5 text-xl font-bold">{isEn ? "What time?" : "કયો સમય?"}</legend>
+                  {loadingSlots || loadingDates ? (
+                    <div role="status" aria-label={isEn ? "Loading times…" : "સમય લોડ થઈ રહ્યો છે…"} className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
+                      {[0, 1, 2, 3].map((slot) => <Skeleton key={slot} className="h-12 rounded-xl" />)}
+                    </div>
+                  ) : availableSlotsList.length === 0 ? (
+                    <p className="text-[15px] text-muted-foreground">{isEn ? "No open times on this day. Choose another day." : "આ દિવસે કોઈ સમય ઉપલબ્ધ નથી. બીજો દિવસ પસંદ કરો."}</p>
+                  ) : (
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2">
+                      {availableSlotsList.map((slot) => {
+                        const slotVal = slot.time_slot || slot.label
+                        return (
+                          <button
+                            key={slotVal}
+                            type="button"
+                            disabled={slot.available === false}
+                            aria-pressed={selectedSlot === slotVal}
+                            onClick={() => setSelectedSlot(slotVal)}
+                            className={`${choice(selectedSlot === slotVal)} min-h-12 px-2 text-[15px] font-semibold disabled:cursor-not-allowed disabled:line-through disabled:opacity-50`}
+                          >
+                            {formatDigits(slot.label || slotVal, lang)}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </fieldset>
+
+                <fieldset className="min-w-0">
+                  <legend className="mb-3.5 text-xl font-bold">{isEn ? "Birth details" : "જન્મ વિગતો"}</legend>
+                  {filledFrom && (
+                    <p role="status" className="mb-4 rounded-xl bg-[#e3f0ed] px-4 py-3 text-[15px] text-[#00443c] dark:bg-[#12453e] dark:text-[#e3f0ed]">
+                      {isEn ? `Filled from the saved kundli of ${filledFrom}.` : `${filledFrom}ની સાચવેલી કુંડળીમાંથી ભર્યું છે.`}
+                      {!formData.pob.trim() && (isEn ? " Add the birth place too." : " જન્મ સ્થળ પણ લખો.")}
                     </p>
-                  </div>
-                </div>
-
-                {loadingSlots ? (
-                  <div role="status" aria-label={isEn ? "Loading time slots…" : "લોડ થઈ રહ્યું છે…"} className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-3 md:grid-cols-4">
-                    {[0, 1, 2, 3].map((slot) => <Skeleton key={slot} className="h-10 rounded-xl" />)}
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
-                    {availableSlotsList.map((slot) => {
-                      const slotVal = slot.time_slot || slot.label
-                      const isSelected = selectedSlot === slotVal
-                      const isAvail = slot.available !== false
-
-                      return (
-                        <button
-                          key={slotVal}
-                          type="button"
-                          disabled={!isAvail}
-                          onClick={() => setSelectedSlot(slotVal)}
-                          className={`py-2.5 px-2 rounded-xl text-xs font-bold transition-all text-center cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#fdc72d] disabled:opacity-40 disabled:cursor-not-allowed ${
-                            isSelected
-                              ? "bg-[#00685d] text-white shadow-xs ring-2 ring-[#00685d]/40"
-                              : "bg-muted/40 dark:bg-[#17233d]/60 border border-border/70 text-foreground hover:border-[#fdc72d]/60"
-                          }`}
-                        >
-                          <span>{slot.label || slotVal}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </Card>
-
-              {/* -----------------------------------------------------------------
-                  STEP 5: PERSONAL DETAILS FORM
-                  ----------------------------------------------------------------- */}
-              <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm transition-all hover:border-[#fdc72d]/50">
-                <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                  <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    5
-                  </div>
-                  <div className="flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 5
-                    </span>
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                      {isEn ? t.steps.step6.titleEn : t.steps.step6.title}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {isEn ? t.steps.step6.descEn : t.steps.step6.desc}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                  {/* Full Name */}
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="step-name" className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <User className="size-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
-                      <span>{t.form.fullNameLabel} *</span>
-                    </Label>
-                    <Input
-                      id="step-name"
-                      required
-                      value={formData.fullName}
-                      onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                      placeholder={t.form.fullNamePlaceholder}
-                      className="h-10 text-xs sm:text-sm rounded-xl"
-                    />
-                  </div>
-
-                  {/* Mobile Number */}
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="step-phone" className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Phone className="size-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
-                      <span>{t.form.phoneLabel} *</span>
-                    </Label>
-                    <Input
-                      id="step-phone"
-                      type="tel"
-                      required
-                      value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      placeholder={t.form.phonePlaceholder}
-                      className="h-10 text-xs sm:text-sm rounded-xl"
-                    />
-                  </div>
-
-                  {/* Email */}
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="step-email" className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Mail className="size-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
-                      <span>{t.form.emailLabel}</span>
-                    </Label>
-                    <Input
-                      id="step-email"
-                      type="email"
-                      value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      placeholder={t.form.emailPlaceholder}
-                      className="h-10 text-xs sm:text-sm rounded-xl"
-                    />
-                  </div>
-
-                  {/* Gender (Male, Female, Other) */}
-                  <div className="flex flex-col gap-1.5">
-                    <Label className="text-xs font-bold text-foreground">{t.form.genderLabel}</Label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {t.form.genderOptions.map((g) => (
-                        <button
-                          key={g.id}
-                          type="button"
-                          onClick={() => setFormData({ ...formData, gender: g.id })}
-                          className={`h-10 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                            formData.gender === g.id
-                              ? "bg-[#fdc72d] text-[#0e3934] border-[#e5b220] shadow-xs"
-                              : "bg-muted/40 border-border text-foreground hover:bg-muted"
-                          }`}
-                        >
-                          {g.label.split(" ")[0]}
-                        </button>
-                      ))}
+                  )}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField id="step-name" label={isEn ? "Full name" : "પૂરું નામ"}>
+                      <Input id="step-name" required autoComplete="name" value={formData.fullName} onChange={setField("fullName")} className={FIELD} />
+                    </FormField>
+                    <FormField id="step-phone" label={isEn ? "Mobile number for the call" : "કૉલ માટે મોબાઇલ નંબર"}>
+                      <Input id="step-phone" type="tel" required autoComplete="tel" value={formData.phone} onChange={setField("phone")} className={FIELD} />
+                    </FormField>
+                    <FormField id="step-dob" label={isEn ? "Birth date" : "જન્મ તારીખ"}>
+                      <Input id="step-dob" type="date" value={formData.dob} onChange={setField("dob")} className={FIELD} />
+                    </FormField>
+                    <FormField id="step-pob" label={isEn ? "Birth place" : "જન્મ સ્થળ"}>
+                      <Input id="step-pob" value={formData.pob} onChange={setField("pob")} className={FIELD} />
+                    </FormField>
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <FormField id="step-tob" label={isEn ? "Birth time" : "જન્મ સમય"}>
+                        <Input id="step-tob" type="time" disabled={formData.tobUnknown} value={formData.tob} onChange={setField("tob")} className={FIELD} />
+                      </FormField>
+                      <div className="flex min-h-11 items-center gap-2.5">
+                        <Checkbox
+                          id="step-tob-unknown"
+                          checked={formData.tobUnknown}
+                          onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, tobUnknown: !!checked, tob: checked ? "" : prev.tob }))}
+                        />
+                        <Label htmlFor="step-tob-unknown" className="cursor-pointer text-[15px] font-normal">
+                          {isEn ? "I don’t know the exact time" : "ચોક્કસ સમય ખબર નથી"}
+                        </Label>
+                      </div>
+                    </div>
+                    <FormField id="step-gender" label={t.form.genderLabel}>
+                      <select id="step-gender" value={formData.gender} onChange={setField("gender")} className={`${FIELD} w-full border`}>
+                        {t.form.genderOptions.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.label}
+                          </option>
+                        ))}
+                      </select>
+                    </FormField>
+                    <div className="sm:col-span-2">
+                      <FormField id="step-email" label={isEn ? "Email (optional)" : "ઇમેઇલ (વૈકલ્પિક)"}>
+                        <Input id="step-email" type="email" autoComplete="email" value={formData.email} onChange={setField("email")} className={FIELD} />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <FormField id="step-notes" label={isEn ? "What do you want to ask? (optional)" : "તમારે શું પૂછવું છે? (વૈકલ્પિક)"}>
+                        <Textarea id="step-notes" rows={3} value={formData.notes} onChange={setField("notes")} className={`${FIELD} h-auto py-2.5`} />
+                      </FormField>
                     </div>
                   </div>
+                </fieldset>
+              </div>
 
-                  {/* Date of Birth */}
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="step-dob" className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <CalendarIcon className="size-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
-                      <span>{t.form.dobLabel}</span>
-                    </Label>
-                    <Input
-                      id="step-dob"
-                      type="date"
-                      value={formData.dob}
-                      onChange={(e) => setFormData({ ...formData, dob: e.target.value })}
-                      className="h-10 text-xs sm:text-sm rounded-xl"
-                    />
-                  </div>
-
-                  {/* Time of Birth */}
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="step-tob" className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <Clock className="size-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
-                      <span>{t.form.tobLabel}</span>
-                    </Label>
-                    <Input
-                      id="step-tob"
-                      disabled={formData.tobUnknown}
-                      value={formData.tob}
-                      onChange={(e) => setFormData({ ...formData, tob: e.target.value })}
-                      placeholder={t.form.tobPlaceholder}
-                      className="h-10 text-xs sm:text-sm rounded-xl disabled:opacity-50"
-                    />
-                    <div className="flex items-center gap-2 pt-0.5">
-                      <Checkbox
-                        id="step-tob-unknown"
-                        checked={formData.tobUnknown}
-                        onCheckedChange={(checked) =>
-                          setFormData({
-                            ...formData,
-                            tobUnknown: !!checked,
-                            tob: checked ? "" : formData.tob,
-                          })
-                        }
-                      />
-                      <Label
-                        htmlFor="step-tob-unknown"
-                        className="text-[11px] font-normal text-muted-foreground cursor-pointer"
-                      >
-                        {t.form.tobUnknownLabel}
-                      </Label>
+              <div className="flex flex-col gap-7 lg:sticky lg:top-24">
+                <aside aria-label={isEn ? "Booking summary" : "બુકિંગ સારાંશ"} className={`${PANEL} flex flex-col gap-5 p-6`}>
+                  <div className="flex items-center gap-3.5">
+                    <Image src={t.doctor.avatar} alt="" width={72} height={72} className="size-18 shrink-0 rounded-full object-cover" />
+                    <div>
+                      <p className="text-lg font-bold leading-snug">{isEn ? "Dr. Vishal Modi" : "ડૉ. વિશાલ મોદી"}</p>
+                      <p className="text-sm text-muted-foreground">{isEn ? "Ph.D., gold medalist" : "Ph.D., ગોલ્ડ મેડાલિસ્ટ"}</p>
                     </div>
                   </div>
-
-                  {/* Place of Birth */}
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <Label htmlFor="step-pob" className="text-xs font-bold text-foreground">
-                      {t.form.pobLabel}
-                    </Label>
-                    <Input
-                      id="step-pob"
-                      value={formData.pob}
-                      onChange={(e) => setFormData({ ...formData, pob: e.target.value })}
-                      placeholder={t.form.pobPlaceholder}
-                      className="h-10 text-xs sm:text-sm rounded-xl"
-                    />
+                  <dl className="flex flex-col gap-3 border-t border-border pt-5">
+                    <SummaryRow label={isEn ? "Call" : "કૉલ"} value={isEn ? `${selectedDuration} minutes, by phone` : `${formatDigits(selectedDuration, lang)} મિનિટ, ફોન પર`} />
+                    <SummaryRow label={isEn ? "Day" : "દિવસ"} value={formatDay(selectedDate, lang)} />
+                    <SummaryRow label={isEn ? "Time (IST)" : "સમય (IST)"} value={formatDigits(selectedSlot, lang) || "—"} />
+                  </dl>
+                  <div className="flex items-baseline justify-between border-t border-border pt-5">
+                    <span className="text-base">{isEn ? "Total" : "કુલ"}</span>
+                    {pricesReady ? <strong className="text-[28px] leading-none">{total}</strong> : <Skeleton className="h-7 w-24" />}
                   </div>
 
-                  {/* Questions / Notes */}
-                  <div className="flex flex-col gap-1.5 sm:col-span-2">
-                    <Label htmlFor="step-notes" className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                      <FileText className="size-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
-                      <span>{t.form.notesLabel}</span>
-                    </Label>
-                    <Textarea
-                      id="step-notes"
-                      rows={3}
-                      value={formData.notes}
-                      onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                      placeholder={t.form.notesPlaceholder}
-                      className="text-xs sm:text-sm rounded-xl"
-                    />
-                  </div>
-                </div>
-              </Card>
+                  {paymentIssue && (
+                    <div role="alert" className="flex flex-col gap-2 rounded-xl border border-amber-600/50 bg-amber-500/10 p-4 text-[15px]">
+                      <p className="font-bold">
+                        {paymentIssue.type === "unpaid"
+                          ? isEn
+                            ? "Payment not completed. Your appointment is not confirmed yet."
+                            : "ચુકવણી પૂર્ણ થઈ નથી. આપની અપોઇન્ટમેન્ટ હજુ કન્ફર્મ નથી."
+                          : isEn
+                            ? "Payment received, but confirmation is pending. Please do not pay again."
+                            : "ચુકવણી મળી છે, પણ કન્ફર્મેશન બાકી છે. કૃપા કરી ફરી ચુકવણી કરશો નહીં."}
+                      </p>
+                      <p className="text-sm">
+                        {isEn ? "Booking number" : "બુકિંગ નંબર"}: {paymentIssue.bookingNumber}
+                      </p>
+                      {paymentIssue.type === "unverified" && (
+                        <button
+                          type="button"
+                          disabled={isSubmitting}
+                          onClick={() => confirmPayment(paymentIssue.proof, paymentIssue.confirmedState)}
+                          className={OUTLINE_CTA}
+                        >
+                          {isEn ? "Check again" : "ફરી તપાસો"}
+                        </button>
+                      )}
+                    </div>
+                  )}
 
-              {/* -----------------------------------------------------------------
-                  STEP 6: PAYMENT & SUMMARY
-                  ----------------------------------------------------------------- */}
-              <Card className="p-5 sm:p-6 bg-card dark:bg-[#121b2f] border-2 border-[#fdc72d]/70 rounded-3xl shadow-lg transition-all">
-                <div className="flex items-start gap-3 sm:gap-4 mb-4">
-                  <div className="size-8 sm:size-9 rounded-full bg-[#fdc72d] text-[#0e3934] font-black text-sm sm:text-base flex items-center justify-center shrink-0 shadow-md ring-4 ring-[#fdc72d]/20">
-                    6
-                  </div>
-                  <div className="flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#8a6800] dark:text-[#fdc72d] block">
-                      STEP 6
-                    </span>
-                    <h2 className="text-base sm:text-lg font-black text-foreground">
-                      {isEn ? t.steps.step7.titleEn : t.steps.step7.title}
-                    </h2>
-                    <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-                      {isEn ? t.steps.step7.descEn : t.steps.step7.desc}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Summary Review Grid */}
-                <div className="p-4 rounded-2xl bg-muted/40 dark:bg-[#17233d]/60 border border-border/60 flex flex-col gap-2.5 text-xs sm:text-sm">
-                  <div className="flex justify-between items-center py-1 border-b border-border/40">
-                    <span className="text-muted-foreground">{t.payment.topicLabel}</span>
-                    <span className="font-bold text-[#8a6800] dark:text-[#fdc72d]">
-                      {isEn ? activeTopicObj.nameEn : activeTopicObj.name}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-border/40">
-                    <span className="text-muted-foreground">{t.payment.durationLabel}</span>
-                    <span className="font-bold text-foreground">
-                      {isEn ? activeDurationObj.titleEn : activeDurationObj.title}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-border/40">
-                    <span className="text-muted-foreground">{t.payment.modeLabel}</span>
-                    <span className="font-bold text-foreground">
-                      {selectedMode === "call" ? "Phone Call" : "Office Visit (Ahmedabad)"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-border/40">
-                    <span className="text-muted-foreground">{t.payment.dateLabel}</span>
-                    <span className="font-bold text-foreground">{selectedDate || "—"}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-1 border-b border-border/40">
-                    <span className="text-muted-foreground">{t.payment.slotLabel}</span>
-                    <span className="font-bold text-foreground">{selectedSlot || "—"}</span>
-                  </div>
-                  <div className="flex justify-between items-center py-1">
-                    <span className="font-bold text-foreground">{t.payment.totalLabel}</span>
-                    <span className="text-lg font-black text-emerald-600 dark:text-emerald-400">
-                      {money(activeDurationObj.price, activeDurationObj.currency)}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Supported Payment Badges: UPI, Card, Net Banking, Wallet */}
-                <div className="flex flex-wrap items-center justify-center gap-2 pt-3">
-                  <Badge variant="outline" className="text-[11px] font-semibold py-1 px-2.5">
-                    <Wallet className="size-3 mr-1" /> UPI (GPay/PhonePe/Paytm)
-                  </Badge>
-                  <Badge variant="outline" className="text-[11px] font-semibold py-1 px-2.5">
-                    <CreditCard className="size-3 mr-1" /> Credit / Debit Card
-                  </Badge>
-                  <Badge variant="outline" className="text-[11px] font-semibold py-1 px-2.5">
-                    <Landmark className="size-3 mr-1" /> Net Banking
-                  </Badge>
-                </div>
-
-                {/* Pay Button */}
-                <div className="pt-4">
-                  <Button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={handleProceedToPayment}
-                    className="w-full h-12 bg-[#fdc72d] hover:bg-[#eab318] text-[#0e3934] font-black text-sm sm:text-base rounded-2xl shadow-[0_6px_20px_rgba(253,199,45,0.3)] transition-all cursor-pointer flex items-center justify-center gap-2"
-                  >
+                  <button type="submit" disabled={isSubmitting || !pricesReady || !selectedSlot || paymentIssue?.type === "unverified"} className={`${PRIMARY_CTA} w-full`}>
                     {isSubmitting ? (
                       <>
                         <Loader2 className="size-5 animate-spin" />
-                        <span>{t.form.submitting}</span>
+                        {t.form.submitting}
                       </>
+                    ) : isEn ? (
+                      `Pay ${pricesReady ? total : ""}`
                     ) : (
-                      <>
-                        <Lock className="size-4" />
-                        <span>{t.payment.payNowBtn} • {money(activeDurationObj.price, activeDurationObj.currency)}</span>
-                        <ArrowRight className="size-4" />
-                      </>
+                      `${pricesReady ? total : ""} ચૂકવો`
                     )}
-                  </Button>
-                  <span className="text-[11px] text-muted-foreground text-center block mt-2">
-                    {t.payment.securedBy}
-                  </span>
-                </div>
-              </Card>
-            </div>
+                  </button>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {isEn ? "Pay by UPI, card or net banking on the next screen, through Razorpay." : "આગળની સ્ક્રીન પર Razorpay દ્વારા UPI, કાર્ડ અથવા નેટ બેન્કિંગથી ચૂકવો."}
+                  </p>
+                </aside>
 
-            {/* RIGHT COLUMN (4 cols): Astrologer Card & Live Summary */}
-            <div className="lg:col-span-4 flex flex-col gap-6 sticky top-24">
-              {/* Doctor Profile Card */}
-              <Card className="p-5 bg-card dark:bg-[#121b2f] border border-border/80 rounded-3xl shadow-sm flex flex-col gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="relative size-16 rounded-2xl overflow-hidden ring-2 ring-[#fdc72d]/60 shadow-md shrink-0 bg-muted">
-                    <Image
-                      src={t.doctor.avatar}
-                      alt={t.doctor.name}
-                      fill
-                      sizes="64px"
-                      className="object-cover object-center"
-                    />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] font-black uppercase text-[#8a6800] dark:text-[#fdc72d] tracking-wider block">
-                      {t.doctor.title}
-                    </span>
-                    <h3 className="text-base font-black text-foreground truncate">{t.doctor.name}</h3>
-                    <p className="text-xs text-muted-foreground mt-0.5">{t.doctor.subtitle}</p>
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-muted/50 dark:bg-[#17233d] border border-border/40 text-xs flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 text-foreground font-semibold">
-                    <Award className="size-4 text-[#8a6800] dark:text-[#fdc72d] shrink-0" />
-                    <span>{t.doctor.experience}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <Building className="size-4 text-muted-foreground shrink-0" />
-                    <span className="line-clamp-1">{t.doctor.location}</span>
-                  </div>
-                </div>
-
-                {/* Features */}
-                <div className="flex flex-col gap-2 pt-1 border-t border-border/50">
-                  <h4 className="text-xs font-bold text-foreground">
-                    {isEn ? "What You Receive:" : "પરામર્શમાં શું મળશે:"}
-                  </h4>
-                  <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-                    {t.doctor.features.map((feat, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <CheckCircle2 className="size-3.5 text-[#00685d] dark:text-[#38b2a3] shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </Card>
-
-              {/* Consultation FAQs */}
-              <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="size-4 text-[#8a6800] dark:text-[#fdc72d]" />
-                  <h3 className="text-sm font-bold text-foreground">
-                    {isEn ? "Frequently Asked Questions" : "વારંવાર પૂછાતા પ્રશ્નો (FAQs)"}
-                  </h3>
-                </div>
-
-                <div className="w-full flex flex-col gap-2">
-                  {t.faqs.map((faq, idx) => {
-                    const isOpen = openFaq === idx
-                    return (
-                      <div
-                        key={idx}
-                        className="border border-border/70 rounded-2xl bg-card dark:bg-[#121b2f] px-4 py-3 overflow-hidden transition-all"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setOpenFaq(isOpen ? null : idx)}
-                          className="w-full flex items-center justify-between gap-3 text-xs sm:text-sm font-bold text-left text-foreground hover:text-[#8a6800] dark:hover:text-[#fdc72d] transition-colors cursor-pointer"
-                        >
-                          <span>{faq.q}</span>
-                          <ChevronDown
-                            className={`size-4 shrink-0 text-muted-foreground transition-transform duration-200 ${
-                              isOpen ? "rotate-180 text-foreground" : ""
-                            }`}
-                          />
-                        </button>
-                        {isOpen && (
-                          <p className="text-xs text-muted-foreground leading-relaxed pt-2.5 border-t border-border/50 mt-2.5">
-                            {faq.a}
-                          </p>
-                        )}
-                      </div>
-                    )
-                  })}
-                </div>
+                <section>
+                  <h2 className="mb-2 text-base font-bold">{isEn ? "Common questions" : "સામાન્ય પ્રશ્નો"}</h2>
+                  {t.faqs.map((faq) => (
+                    <details key={faq.q} className="group border-t border-border">
+                      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2.5 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+                        {faq.q}
+                        <ChevronDown className="size-4 shrink-0 transition-transform group-open:rotate-180" />
+                      </summary>
+                      <p className="pb-4 text-[15px] leading-relaxed text-muted-foreground">{faq.a}</p>
+                    </details>
+                  ))}
+                </section>
               </div>
-            </div>
+            </form>
           </div>
         )}
       </main>

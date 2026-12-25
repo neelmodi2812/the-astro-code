@@ -6,15 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/components/language-provider"
-import { DASHBOARD_DATA } from "@/lib/data/dashboard-data"
 import { useDashboardData } from "@/lib/api/hooks/use-dashboard-data"
-
-const DashboardDataContext = React.createContext(null)
-
-/** Live dashboard data when inside a gated page, otherwise the static sample data. */
-export function useDashboardContext() {
-  return React.useContext(DashboardDataContext) ?? DASHBOARD_DATA
-}
 
 /**
  * Wraps a dashboard page so it only renders for a signed-in user:
@@ -28,15 +20,11 @@ export function withDashboardData(Page) {
     const isEn = lang === "en"
 
     React.useEffect(() => {
-      if (status === "unauthenticated") router.replace("/login")
+      if (status === "unauthenticated") router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname)}`)
     }, [status, router])
 
     if (status === "ready") {
-      return (
-        <DashboardDataContext.Provider value={data}>
-          <Page data={data} refresh={refresh} />
-        </DashboardDataContext.Provider>
-      )
+      return <Page data={data} refresh={refresh} />
     }
 
     return (

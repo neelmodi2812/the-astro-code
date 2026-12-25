@@ -1,26 +1,13 @@
+import { OG_IMAGE } from "@/lib/config/seo"
 import { notFound } from "next/navigation"
-import { contentService } from "@/lib/api/services/content"
+import { getArticleCategories } from "@/lib/api/server/sitemap"
 import CategoryArticlesClient from "./CategoryArticlesClient"
 
+// The slug decides between the page and a 404, so nothing can be shown before it is known
+export const instant = false
+
 export async function generateStaticParams() {
-  try {
-    const res = await contentService.articles.categories("gu", { token: null })
-    const list = Array.isArray(res?.data) ? res.data : []
-    const slugs = list.map((c) => ({ slug: c.slug }))
-    slugs.push({ slug: "jyotirlinga" })
-    return slugs
-  } catch {
-    return [
-      { slug: "jyotirling" },
-      { slug: "jyotirlinga" },
-      { slug: "dharmik" },
-      { slug: "jyotishshastra" },
-      { slug: "bahuchar-maa-nu-rajwadu" },
-      { slug: "preranatmak" },
-      { slug: "ankashastra" },
-      { slug: "navdurga" },
-    ]
-  }
+  return (await getArticleCategories()).map(({ slug }) => ({ slug }))
 }
 
 export async function generateMetadata({ params }) {
@@ -37,15 +24,18 @@ export async function generateMetadata({ params }) {
     navdurga: { gu: "નવદુર્ગાના નવ સ્વરૂપો", en: "Nine Forms of Navdurga" },
   }
 
-  const name = CATEGORY_NAMES[cleanSlug]?.gu || cleanSlug
+  const category = (await getArticleCategories()).find((c) => c.slug === cleanSlug)
+  if (!category) return { title: "કેટેગરી મળી નથી (Category Not Found)" }
+  const name = CATEGORY_NAMES[cleanSlug]?.gu || category.name
 
   return {
-    title: `${name} | The Astro Code`,
+    title: name,
     description: `${name} શ્રેણીના તમામ આધ્યાત્મિક અને વૈદિક લેખોનું સંપૂર્ણ સંગ્રહ. The Astro Code.`,
     alternates: {
       canonical: `/category/${cleanSlug}`,
     },
     openGraph: {
+      images: [OG_IMAGE],
       title: `${name} | The Astro Code`,
       description: `${name} શ્રેણીના તમામ આધ્યાત્મિક લેખો.`,
       url: `/category/${cleanSlug}`,
@@ -59,6 +49,8 @@ export async function generateMetadata({ params }) {
 export default async function CategoryPage({ params }) {
   const { slug } = await params
   const cleanSlug = slug === "jyotirlinga" ? "jyotirling" : slug
+
+  if (!(await getArticleCategories()).some((c) => c.slug === cleanSlug)) notFound()
 
   return <CategoryArticlesClient slug={cleanSlug} />
 }

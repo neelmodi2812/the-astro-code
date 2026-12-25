@@ -1,5 +1,7 @@
+import { OG_IMAGE } from "@/lib/config/seo"
+
 export const metadata = {
-  title: "વ્યક્તિગત આધ્યાત્મિક ડેશબોર્ડ (User Dashboard) | The Astro Code",
+  title: "વ્યક્તિગત આધ્યાત્મિક ડેશબોર્ડ (User Dashboard)",
   description: "તમારું વ્યક્તિગત વૈદિક કેન્દ્ર: સાચવેલી કુંડળીઓ, દૈનિક ગોચર સ્કોર, MyShop ઓર્ડર ટ્રેકિંગ અને જ્યોતિષ પરામર્શ.",
   keywords: [
     "Astro Code Dashboard",
@@ -13,6 +15,7 @@ export const metadata = {
     canonical: "/dashboard"
   },
   openGraph: {
+    images: [OG_IMAGE],
     title: "User Vedic Dashboard | The Astro Code",
     description: "Your personalized spiritual sanctuary with saved Kundlis, order tracking, and transit forecasts.",
     url: "/dashboard",

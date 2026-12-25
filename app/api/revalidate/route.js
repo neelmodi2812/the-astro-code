@@ -8,15 +8,14 @@ import { NextResponse } from "next/server"
  * regenerate static pages when backend content (articles, products, feed) changes.
  * 
  * Supported methods: POST, GET
+ * Requires the REVALIDATE_SECRET environment variable; every call is refused without it.
  * Authorization: ?secret=<token> or Header: x-revalidate-secret: <token>
  */
-const DEFAULT_SECRET = "the-astro-code-revalidate-secret"
-
 function isAuthorized(request) {
   const { searchParams } = new URL(request.url)
   const token = searchParams.get("secret") || request.headers.get("x-revalidate-secret")
-  const expectedSecret = process.env.REVALIDATE_SECRET || DEFAULT_SECRET
-  return token === expectedSecret
+  const expectedSecret = process.env.REVALIDATE_SECRET
+  return Boolean(expectedSecret) && token === expectedSecret
 }
 
 async function handleRevalidation(request) {

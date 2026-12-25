@@ -1,26 +1,23 @@
 "use client"
 
 import * as React from "react"
-import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { toast } from "sonner"
-import { Hash, Loader2, Sparkles } from "lucide-react"
 
-import { AstroHeader } from "@/components/astro-header"
-import { AstroFooter } from "@/components/astro-footer"
+import { FormField } from "@/components/form-field"
 import { useLanguage } from "@/components/language-provider"
-import { useHomeData } from "@/lib/api/hooks/use-home-data"
-import { Button } from "@/components/ui/button"
+import { PageShell, PageTitle } from "@/components/page-shell"
 import { Input } from "@/components/ui/input"
 import { astrologyService } from "@/lib/api"
+import { FIELD, PANEL, PRIMARY_CTA, TEXT_LINK } from "@/lib/config/ui"
+import { formatDigits } from "@/lib/utils"
 
 const emptySubscribe = () => () => {}
 const getMaxDate = () => new Date().toISOString().slice(0, 10)
 
 export default function NumerologyClient() {
-  const router = useRouter()
-  const { lang, setLang } = useLanguage()
+  const { lang } = useLanguage()
   const isEn = lang === "en"
-  const siteData = useHomeData(lang)
 
   const [birthDate, setBirthDate] = React.useState("")
   const [result, setResult] = React.useState(null)
@@ -49,65 +46,50 @@ export default function NumerologyClient() {
     : []
 
   return (
-    <div className="min-h-screen bg-[#faf9f5] dark:bg-[#0b322d] text-[#0e3934] dark:text-[#f4f3ee] flex flex-col">
-      <AstroHeader
-        config={siteData.config}
-        topBar={siteData.topBar}
-        navLinks={siteData.navLinks}
-        activeCategory="categories"
-        onSelectCategory={(id) => {
-          if (id === "home") router.push("/")
-          else if (id === "about-us" || id === "about") router.push("/about-us")
-          else if (id === "dainik-panchang" || id === "panchang") router.push("/dainik-panchang")
-          else router.push("/categories")
-        }}
-        lang={lang}
-        onToggleLang={(newLang) => setLang(newLang)}
+    <PageShell activeCategory="ankashastra" width="max-w-3xl">
+      <PageTitle
+        title={isEn ? "Find your birth number" : "તમારો મૂલાંક જાણો"}
+        intro={
+          isEn
+            ? "In numerology the birth number (moolank) comes from the day you were born."
+            : "અંકશાસ્ત્રમાં મૂલાંક તમારા જન્મના દિવસ પરથી નીકળે છે."
+        }
       />
 
-      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-10 space-y-6">
-        <div className="text-center space-y-2">
-          <Hash className="h-8 w-8 mx-auto text-[#8a6800] dark:text-[#fdc72d]" />
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            {isEn ? "Numerology Calculator" : "અંકશાસ્ત્ર કેલ્ક્યુલેટર"}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isEn
-              ? "Enter your date of birth to find your Moolank (birth number)."
-              : "તમારી જન્મ તારીખ દાખલ કરી તમારો મૂલાંક જાણો."}
-          </p>
-        </div>
+      <form onSubmit={handleSubmit} className={`${PANEL} mt-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:p-7`}>
+        <FormField id="numerology-date" label={isEn ? "Birth date" : "જન્મ તારીખ"} className="flex-1">
+          <Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} required max={maxDate || undefined} className={FIELD} />
+        </FormField>
+        <button type="submit" disabled={isLoading} className={PRIMARY_CTA}>
+          {isLoading ? (isEn ? "Finding…" : "શોધી રહ્યા છીએ…") : isEn ? "Find my number" : "મારો મૂલાંક જાણો"}
+        </button>
+      </form>
 
-        <form onSubmit={handleSubmit} className="bg-card dark:bg-[#0d3631] rounded-2xl p-5 border border-border/70 shadow-sm flex flex-col sm:flex-row gap-3">
-          <Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} required max={maxDate || undefined} className="h-10 text-sm" />
-          <Button type="submit" disabled={isLoading} className="h-10 bg-[#fdc72d] hover:bg-[#eab318] text-[#0e3934] font-bold text-xs gap-1.5">
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            <span>{isEn ? "Find my number" : "મારો મૂલાંક જાણો"}</span>
-          </Button>
-        </form>
-
-        {result && (
-          <div className="bg-card dark:bg-[#0d3631] rounded-2xl p-6 border border-border/70 shadow-sm space-y-5">
-            <div className="text-center">
-              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{isEn ? "Your Moolank" : "તમારો મૂલાંક"}</p>
-              <p className="text-6xl font-black text-[#8a6800] dark:text-[#fdc72d]">{result.moolank}</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {result && (
+        <section aria-live="polite" className={`${PANEL} mt-6 grid gap-6 p-5 sm:grid-cols-[auto_1fr] sm:gap-10 sm:p-7`}>
+          <div>
+            <h2 className="text-base text-muted-foreground">{isEn ? "Your birth number" : "તમારો મૂલાંક"}</h2>
+            <p className="text-7xl font-bold leading-tight text-[#00685d] dark:text-[#6ed8c8]">{formatDigits(result.moolank, lang)}</p>
+          </div>
+          <div className="min-w-0">
+            <dl className="flex flex-wrap gap-x-10 gap-y-3">
               {rows.map((row) => (
-                <div key={row.label} className="p-3 bg-muted/40 dark:bg-[#0f3c36] rounded-xl border border-border/40 text-center">
-                  <span className="text-xs text-muted-foreground block">{row.label}</span>
-                  <strong className="text-sm text-foreground">{row.value}</strong>
+                <div key={row.label}>
+                  <dt className="text-sm text-muted-foreground">{row.label}</dt>
+                  <dd className="text-base font-semibold">{row.value}</dd>
                 </div>
               ))}
-            </div>
-
-            <p className="text-sm text-muted-foreground leading-relaxed">{result.guidance}</p>
+            </dl>
+            <p className="mt-4 max-w-[60ch] text-base leading-relaxed">{result.guidance}</p>
           </div>
-        )}
-      </main>
+        </section>
+      )}
 
-      <AstroFooter config={siteData.config} footer={siteData.footer} />
-    </div>
+      <p className="mt-6">
+        <Link href="/category/ankashastra" className={TEXT_LINK}>
+          {isEn ? "Read articles on numerology" : "અંકશાસ્ત્રના લેખો વાંચો"}
+        </Link>
+      </p>
+    </PageShell>
   )
 }

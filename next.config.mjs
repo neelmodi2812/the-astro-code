@@ -12,7 +12,15 @@ const apiImagePattern = {
 const nextConfig = {
   /* config options here */
   cacheComponents: true,
+  poweredByHeader: false,
   partialPrefetching: true,
+  experimental: {
+    // Shared hosting refuses MySQL connections when the build reads the API too fast,
+    // so prerender with two workers and a few pages at a time.
+    cpus: 2,
+    staticGenerationRetryCount: 3,
+    staticGenerationMaxConcurrency: 3,
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [480, 640, 750, 828, 1080, 1200, 1920],
@@ -126,11 +134,6 @@ const nextConfig = {
       },
       {
         source: '/forget-password',
-        destination: '/forgot-password',
-        permanent: true,
-      },
-      {
-        source: '/reset-password',
         destination: '/forgot-password',
         permanent: true,
       },

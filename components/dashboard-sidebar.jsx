@@ -1,189 +1,64 @@
 "use client"
 
-import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import {
-  LayoutDashboard,
-  BookOpen,
-  Package,
-  Video,
-  Settings,
-  Heart,
-  MapPin,
-  Phone,
-  MessageCircle,
-  Check
-} from "lucide-react"
+import { LayoutDashboard, BookOpen, Package, Phone, Heart, User } from "lucide-react"
 
 import { useLanguage } from "@/components/language-provider"
-import { useDashboardContext } from "@/components/dashboard-gate"
+import { getWhatsAppUrl } from "@/lib/config/contact"
+
+/** Account sections. `short` labels the phone tab bar; entries without one are desktop only. */
+export const ACCOUNT_NAV = [
+  { href: "/dashboard", exact: true, icon: LayoutDashboard, label: { gu: "ઓવરવ્યૂ", en: "Overview" }, short: { gu: "ઓવરવ્યૂ", en: "Overview" } },
+  { href: "/dashboard/kundli", icon: BookOpen, label: { gu: "કુંડળી", en: "Kundli" }, short: { gu: "કુંડળી", en: "Kundli" } },
+  { href: "/dashboard/consultations", icon: Phone, label: { gu: "પરામર્શ", en: "Consultations" }, short: { gu: "પરામર્શ", en: "Calls" } },
+  { href: "/dashboard/orders", icon: Package, label: { gu: "ઓર્ડર્સ", en: "Orders" }, short: { gu: "ઓર્ડર્સ", en: "Orders" } },
+  { href: "/dashboard/wishlist", icon: Heart, label: { gu: "વિશલિસ્ટ", en: "Wishlist" } },
+  {
+    href: "/dashboard/settings",
+    also: ["/dashboard/addresses"],
+    icon: User,
+    label: { gu: "પ્રોફાઇલ અને સરનામાં", en: "Profile and addresses" },
+    short: { gu: "પ્રોફાઇલ", en: "Profile" },
+  },
+]
+
+export const isNavActive = (item, pathname) =>
+  item.exact ? pathname === item.href : [item.href, ...(item.also || [])].some((href) => pathname.startsWith(href))
 
 export function DashboardSidebar() {
   const pathname = usePathname()
   const { lang } = useLanguage()
-  const data = useDashboardContext()
-  const isEn = lang === "en"
-
-  // Dynamic counts & alert states from actual dashboard context
-  const kundliCount = data.savedKundlis?.list?.length || 0
-  const activeOrdersCount = (data.ordersHistory || []).filter((o) => o.status === "in-transit").length
-  const hasUpcomingConsultation = Boolean(
-    data.upcomingConsultation && !data.upcomingConsultation.isPlaceholder
-  )
-
-  const navItems = React.useMemo(() => {
-    const digits = ["૦", "૧", "૨", "૩", "૪", "૫", "૬", "૭", "૮", "૯"]
-    const toDigits = (n) => (isEn ? String(n) : String(n).replace(/\d/g, (d) => digits[Number(d)]))
-
-    return [
-    {
-      id: "overview",
-      label: { gu: "ડેશબોર્ડ (Overview)", en: "Dashboard Overview" },
-      href: "/dashboard",
-      icon: LayoutDashboard,
-      exact: true,
-    },
-    {
-      id: "kundli",
-      label: { gu: "કુંડળી વોલ્ટ (My Kundli)", en: "My Kundli Vault" },
-      href: "/dashboard/kundli",
-      badge: kundliCount > 0 ? toDigits(kundliCount) : null,
-      icon: BookOpen,
-    },
-    {
-      id: "orders",
-      label: { gu: "મારા ઓર્ડર્સ (My Orders)", en: "My Orders & Tracking" },
-      href: "/dashboard/orders",
-      badge:
-        activeOrdersCount > 0
-          ? { gu: `${toDigits(activeOrdersCount)} સક્રિય`, en: `${activeOrdersCount} Active` }
-          : null,
-      icon: Package,
-    },
-    {
-      id: "consultations",
-      label: { gu: "જ્યોતિષ પરામર્શ (Consultations)", en: "Consultations Vault" },
-      href: "/dashboard/consultations",
-      icon: Video,
-      alert: hasUpcomingConsultation,
-    },
-    {
-      id: "wishlist",
-      label: { gu: "મારી વિશલિસ્ટ (Wishlist)", en: "My Wishlist" },
-      href: "/dashboard/wishlist",
-      icon: Heart,
-    },
-    {
-      id: "addresses",
-      label: { gu: "મારા સરનામાં (Addresses)", en: "Saved Addresses" },
-      href: "/dashboard/addresses",
-      icon: MapPin,
-    },
-    {
-      id: "settings",
-      label: { gu: "પ્રોફાઇલ & સેટિંગ્સ (Settings)", en: "Profile & Settings" },
-      href: "/dashboard/settings",
-      icon: Settings,
-    },
-  ]
-  }, [kundliCount, activeOrdersCount, hasUpcomingConsultation, isEn])
-
-  const checkIsActive = (item) => {
-    if (item.exact) {
-      return pathname === item.href
-    }
-    return pathname.startsWith(item.href)
-  }
 
   return (
-    <aside className="w-full flex flex-col gap-4">
-      
-      {/* 1. User Identity Snippet */}
-      <div className="bg-card dark:bg-[#1c1d1a] rounded-2xl p-4 border border-border/70 shadow-2xs flex items-center gap-3">
-        <div className="relative w-12 h-12 rounded-full bg-gradient-to-tr from-[#fdc72d] to-[#d9a100] p-0.5 shadow-2xs flex items-center justify-center shrink-0">
-          <div className="w-full h-full rounded-full bg-card dark:bg-[#1c1d1a] flex items-center justify-center text-[#8a6800] dark:text-[#fdc72d] font-bold text-base">
-            {data.userProfile.initials[lang] || data.userProfile.initials.gu}
-          </div>
-          <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-[#00685d] text-white rounded-full flex items-center justify-center text-[8px] shadow">
-            <Check className="h-2 w-2 stroke-[3]" />
-          </span>
-        </div>
-        <div className="min-w-0">
-          <h3 className="font-bold text-xs sm:text-sm text-foreground truncate">
-            {data.userProfile.name[lang] || data.userProfile.name.gu}
-          </h3>
-          <span className="text-xs font-bold text-[#8a6800] dark:text-[#fdc72d] block truncate">
-            {data.userProfile.membershipBadge[lang] || data.userProfile.membershipBadge.gu}
-          </span>
-        </div>
-      </div>
-
-      {/* 2. Main Navigation Links (Desktop vertical & responsive on mobile) */}
-      <nav className="bg-card dark:bg-[#1c1d1a] rounded-2xl p-2 border border-border/70 shadow-2xs flex flex-col gap-1">
-        <div className="px-3 py-1.5 text-xs font-black uppercase tracking-wider text-muted-foreground">
-          {isEn ? "Vedic Portal Navigation" : "ડેશબોર્ડ નેવિગેશન"}
-        </div>
-        {navItems.map((item) => {
-          const isActive = checkIsActive(item)
-          const Icon = item.icon
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                isActive
-                  ? "bg-[#fdc72d] text-[#0e3934] shadow-xs"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
-              }`}
-            >
-              <span className="flex items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label[lang] || item.label.gu}</span>
-              </span>
-
-              {item.badge && (
-                <span
-                  className={`px-2 py-0.5 rounded-full text-xs font-bold ${
-                    isActive
-                      ? "bg-[#00685d] text-white"
-                      : "bg-muted dark:bg-[#113f39] text-foreground"
-                  }`}
-                >
-                  {typeof item.badge === "object" ? item.badge[lang] || item.badge.gu : item.badge}
-                </span>
-              )}
-
-              {item.alert && (
-                <span className="w-2 h-2 rounded-full bg-destructive animate-ping shrink-0" />
-              )}
-            </Link>
-          )
-        })}
-      </nav>
-
-      {/* 3. Astrologer Helpline Support */}
-      <div className="bg-card dark:bg-[#1c1d1a] rounded-2xl p-4 border border-border/70 shadow-2xs space-y-2">
-        <div className="flex items-center gap-2">
-          <Phone className="h-3.5 w-3.5 text-[#8a6800] dark:text-[#fdc72d]" />
-          <span className="font-bold text-xs text-foreground">
-            {data.helpline.title[lang] || data.helpline.title.gu}
-          </span>
-        </div>
-        <p className="text-xs text-muted-foreground leading-snug">
-          {isEn ? "Direct WhatsApp support for all astrological questions:" : "કુંડળી સંબંધી સીધું માર્ગદર્શન:"}
-        </p>
-        <a
-          href="https://wa.me/917940008108"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-full bg-[#00685d] hover:bg-[#005048] text-white text-xs font-bold py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all shadow-2xs"
-        >
-          <MessageCircle className="h-3.5 w-3.5" />
-          <span>{data.helpline.whatsappText[lang] || data.helpline.whatsappText.gu}</span>
-        </a>
-      </div>
-
-    </aside>
+    <nav aria-label={lang === "en" ? "My account" : "મારું એકાઉન્ટ"} className="flex flex-col gap-1">
+      {ACCOUNT_NAV.map((item) => {
+        const active = isNavActive(item, pathname)
+        const Icon = item.icon
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            className={`flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-[15px] transition-colors ${
+              active
+                ? "bg-[#e3f0ed] font-bold text-[#00544b] dark:bg-[#12453e] dark:text-white"
+                : "font-medium text-foreground/80 hover:bg-muted hover:text-foreground"
+            }`}
+          >
+            <Icon className="size-5 shrink-0" />
+            <span>{item.label[lang] || item.label.gu}</span>
+          </Link>
+        )
+      })}
+      <a
+        href={getWhatsAppUrl()}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-4 border-t border-border px-3.5 pt-4 text-[15px] font-semibold text-[#00685d] underline underline-offset-4 dark:text-[#6ed8c8]"
+      >
+        {lang === "en" ? "Get help on WhatsApp" : "WhatsApp પર મદદ મેળવો"}
+      </a>
+    </nav>
   )
 }
